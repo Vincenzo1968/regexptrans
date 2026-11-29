@@ -36,6 +36,10 @@
 %option always-interactive
 %option outfile="lexer.c" header-file="lexer.h"
 
+%top{
+#pragma GCC diagnostic ignored "-Wsign-compare"
+}
+
 %{
 #include <stdio.h>
 #include <stdlib.h>

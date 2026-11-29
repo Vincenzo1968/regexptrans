@@ -1615,6 +1615,8 @@ int main ( int argc, char * argv[] )
 	int ret;
 	int i;
 	
+	int exitCode = EXIT_SUCCESS;
+	
 	if ( argc != 2 )
 	{
 		fprintf(stderr, "Uso: %s nomefile\n", argv[0]);
@@ -1670,7 +1672,13 @@ int main ( int argc, char * argv[] )
 	initTranslateParams(&tParams);
 	tParams.pHT_UnicodeBlocks = lexParam.pHT_UnicodeBlocks;
 						
+							
 	ret = yyparse(scanner, &pTree, argv[1], &countGroups);
+	if ( ret != 0 )
+	{
+		exitCode = EXIT_FAILURE;
+		goto uscita;
+	}
 	
 		
 	if ( ret != 0 )
@@ -1699,7 +1707,7 @@ uscita:
 	
 	freeNode(pTree);
 		
-	return 0;
+	return exitCode;
 }
 
 

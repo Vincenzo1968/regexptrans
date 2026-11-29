@@ -1,0 +1,41 @@
+# --- Autotools ---
+Makefile
+Makefile.in
+aclocal.m4
+autom4te.cache/
+build-aux/
+config.h
+config.h.in
+config.h.in~
+config.log
+config.status
+configure
+configure~
+compile
+depcomp
+install-sh
+missing
+ylwrap
+stamp-h1
+.deps/
+
+# --- Flex / Bison ---
+*.output
+it_to_re/lexer.c
+it_to_re/lexer.h
+it_to_re/parser.c
+it_to_re/parser.h
+re_to_it/lexer.c
+re_to_it/lexer.h
+re_to_it/parser.c
+re_to_it/parser.h
+
+# --- Compilazione C ---
+*.o
+it_to_re/ittore
+re_to_it/retoit
+
+# --- File temporanei e di test ---
+*.txt
+*.log
+*.swp

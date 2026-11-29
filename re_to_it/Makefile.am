@@ -12,3 +12,4 @@ lexer.c lexer.h: lexer.l
 
 parser.c parser.h: parser.y
 	bison -vd -o parser.c parser.y
+

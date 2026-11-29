@@ -1085,7 +1085,24 @@ void translate(nodeType *pTree, TranslateParams *pParams)
     case typeCon:
 		if ( pTree->type1 == AST_CHAR )
 		{
-			fprintf(stdout, "\"%c\"", pTree->u.con.value.cVal);
+			char c = pTree->u.con.value.cVal;
+			int needEscape = 0;
+			if ( !pParams->bInSet )
+			{
+				switch (c)
+				{
+					case '.': case '*': case '+': case '?':
+					case '(': case ')': case '[': case ']':
+					case '{': case '}': case '|': case '^':
+					case '$': case '\\':
+						needEscape = 1;
+						break;
+				}
+			}
+			if ( needEscape )
+				fprintf(stdout, "\"\\%c\"", c);
+			else
+				fprintf(stdout, "\"%c\"", c);
 		}
 		else if ( pTree->type1 == AST_ANY )
 		{
@@ -1348,30 +1365,29 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 				fprintf(stdout, "zero o uno ");
 				translate(pTree->u.opr.op[0], pParams);						
 				return;
-			case AST_REPRANGE:
+			case AST_REPRANGE:   /* idem per AST_LAZY_REPRANGE e AST_POSSESSIVE_REPRANGE */
 				if ( pTree->u.opr.op[0]->u.con.value.iVal == pTree->u.opr.op[1]->u.con.value.iVal )
 				{
 					translate(pTree->u.opr.op[0], pParams);
-					fprintf(stdout, " ripetizioni di: ");
-					translate(pTree->u.opr.op[2], pParams);										
-				}			
+					fprintf(stdout, " ripetizioni di ");
+					translate(pTree->u.opr.op[2], pParams);
+				}
 				else if ( pTree->u.opr.op[1]->u.con.value.iVal > 0 )
 				{
-					fprintf(stdout, "da ");
 					translate(pTree->u.opr.op[0], pParams);
 					fprintf(stdout, " a ");
-					translate(pTree->u.opr.op[1], pParams);			
-					fprintf(stdout, " ripetizioni di: ");
+					translate(pTree->u.opr.op[1], pParams);
+					fprintf(stdout, " ripetizioni di ");
 					translate(pTree->u.opr.op[2], pParams);
 				}
 				else
 				{
-					fprintf(stdout, "un minimo di ");
+					fprintf(stdout, "almeno ");
 					translate(pTree->u.opr.op[0], pParams);
-					fprintf(stdout, " ripetizioni di: ");
-					translate(pTree->u.opr.op[2], pParams);					
+					fprintf(stdout, " ripetizioni di ");
+					translate(pTree->u.opr.op[2], pParams);
 				}
-				return;	
+				return;
 			case AST_LAZY_STAR:
 				fprintf(stdout, "zero o più ");
 				translate(pTree->u.opr.op[0], pParams);
@@ -1394,28 +1410,25 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 				if ( pTree->u.opr.op[0]->u.con.value.iVal == pTree->u.opr.op[1]->u.con.value.iVal )
 				{
 					translate(pTree->u.opr.op[0], pParams);
-					fprintf(stdout, " ripetizioni di: ");
-					translate(pTree->u.opr.op[2], pParams);										
-				}			
+					fprintf(stdout, " ripetizioni di ");
+					translate(pTree->u.opr.op[2], pParams);
+				}
 				else if ( pTree->u.opr.op[1]->u.con.value.iVal > 0 )
 				{
-					fprintf(stdout, "da ");
 					translate(pTree->u.opr.op[0], pParams);
 					fprintf(stdout, " a ");
-					translate(pTree->u.opr.op[1], pParams);			
-					fprintf(stdout, " ripetizioni di: ");
+					translate(pTree->u.opr.op[1], pParams);
+					fprintf(stdout, " ripetizioni di ");
 					translate(pTree->u.opr.op[2], pParams);
 				}
 				else
 				{
-					fprintf(stdout, "un minimo di ");
+					fprintf(stdout, "almeno ");
 					translate(pTree->u.opr.op[0], pParams);
-					fprintf(stdout, " ripetizioni di: ");
-					translate(pTree->u.opr.op[2], pParams);					
-				}			
-				fprintf(stdout, " riluttante /*(fino alla corrispondenza più vicina di)*/ \n");
-				translate(pTree->u.opr.op[1], pParams);
-				return;				
+					fprintf(stdout, " ripetizioni di ");
+					translate(pTree->u.opr.op[2], pParams);
+				}
+				return;			
 			case AST_POSSESSIVE_STAR:
 				fprintf(stdout, "zero o più ");
 				translate(pTree->u.opr.op[0], pParams);
@@ -1438,28 +1451,25 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 				if ( pTree->u.opr.op[0]->u.con.value.iVal == pTree->u.opr.op[1]->u.con.value.iVal )
 				{
 					translate(pTree->u.opr.op[0], pParams);
-					fprintf(stdout, " ripetizioni di: ");
-					translate(pTree->u.opr.op[2], pParams);										
-				}			
+					fprintf(stdout, " ripetizioni di ");
+					translate(pTree->u.opr.op[2], pParams);
+				}
 				else if ( pTree->u.opr.op[1]->u.con.value.iVal > 0 )
 				{
-					fprintf(stdout, "da ");
 					translate(pTree->u.opr.op[0], pParams);
 					fprintf(stdout, " a ");
-					translate(pTree->u.opr.op[1], pParams);			
-					fprintf(stdout, " ripetizioni di: ");
+					translate(pTree->u.opr.op[1], pParams);
+					fprintf(stdout, " ripetizioni di ");
 					translate(pTree->u.opr.op[2], pParams);
 				}
 				else
 				{
-					fprintf(stdout, "un minimo di ");
+					fprintf(stdout, "almeno ");
 					translate(pTree->u.opr.op[0], pParams);
-					fprintf(stdout, " ripetizioni di: ");
-					translate(pTree->u.opr.op[2], pParams);					
-				}			
-				fprintf(stdout, " possessivo /*(l'intera stringa cercata deve corrisponderre interamente al pattern)*/ seguito da \n");
-				translate(pTree->u.opr.op[1], pParams);
-				return;								
+					fprintf(stdout, " ripetizioni di ");
+					translate(pTree->u.opr.op[2], pParams);
+				}
+				return;							
 			case AST_GROUP:
 				pParams->arrayGroups[pParams->countGroups++] = pTree->u.opr.op[0];
 				fprintf(stdout, "\n(\n");
@@ -1592,8 +1602,11 @@ int main ( int argc, char * argv[] )
 	char *strNew = NULL;
 	int countGroups = 0;
 	
+	
 	int ret;
 	int i;
+	
+	int exitCode = EXIT_SUCCESS;
 	
 	if ( argc != 2 )
 	{
@@ -1654,7 +1667,11 @@ int main ( int argc, char * argv[] )
 	tParams.pHT_UnicodeBlocks = lexParam.pHT_UnicodeBlocks;
 						
 	ret = yyparse(scanner, &pTree, argv[1], &countGroups);
-	
+	if ( ret != 0 )
+	{
+		exitCode = EXIT_FAILURE;
+		goto uscita;
+	}
 		
 	if ( ret != 0 )
 		goto uscita;
@@ -1688,7 +1705,7 @@ uscita:
 	
 	free(strNew);
 	
-	return 0;
+	return exitCode;
 }
 
 

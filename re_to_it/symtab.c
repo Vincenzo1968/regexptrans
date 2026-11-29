@@ -22,8 +22,16 @@ HashTable* htNewNode(char *Key, char *szFrom, char *szTo)
 		return NULL;
 	}
 	strncpy(n->Key, Key, len + 1);
-	strncpy(n->szFrom, szFrom, 8);
-	strncpy(n->szTo, szTo, 8);
+	
+	//strncpy(n->szFrom, szFrom, 8);
+	//strncpy(n->szTo, szTo, 8);
+	
+	strncpy(n->szFrom, szFrom, sizeof(n->szFrom) - 1);
+	n->szFrom[sizeof(n->szFrom) - 1] = '\0';
+
+	strncpy(n->szTo, szTo, sizeof(n->szTo) - 1);
+	n->szTo[sizeof(n->szTo) - 1] = '\0';
+	
 	n->next = NULL;
 
 	return n;

@@ -684,10 +684,19 @@ set_item:
 				;
 				
 range:
-				char T_RANGE char
-				{
-					$$ = opr(AST_RANGE, 2, $1, $3);
-				}
+                char T_RANGE char
+                {
+                    if ( $1->type1 == AST_CHAR && $3->type1 == AST_CHAR
+                         && $1->u.con.value.cVal > $3->u.con.value.cVal )
+                    {
+                        char szError[1024];
+                        sprintf(szError, "range invertito: '%c' > '%c'.\n",
+                                $1->u.con.value.cVal, $3->u.con.value.cVal);
+                        yyerror(&@2, scanner, pTree, szInput, countGroups, szError);
+                        return 1;
+                    }
+                    $$ = opr(AST_RANGE, 2, $1, $3);
+                }
 				| unicode_prop T_RANGE unicode_prop
 				{
 					$$ = opr(AST_RANGE, 2, $1, $3);

@@ -36,6 +36,10 @@
 %option always-interactive
 %option outfile="lexer.c" header-file="lexer.h"
 
+%top{
+#pragma GCC diagnostic ignored "-Wsign-compare"
+}
+
 %{
 #include <stdio.h>
 #include <stdlib.h>
@@ -254,7 +258,10 @@ yycolumn += yyleng;
 I(n|s)[[:alnum:]_-]+	{
 							HashTable *pDati = NULL;
 							char myBlock[256];
-							strncpy(myBlock, yytext, 256);
+							
+							strncpy(myBlock, yytext, sizeof(myBlock) - 1);
+							myBlock[sizeof(myBlock) - 1] = '\0';
+
 							yylval->strValue = (char*)malloc(sizeof(char)*strlen(myBlock)+1);
 							strcpy(yylval->strValue, myBlock);											
 							yyextra->bFirstClass = 0;
@@ -268,7 +275,10 @@ I(n|s)[[:alnum:]_-]+	{
 [A-Z][[:alpha:]_]+		{
 							HashTable *pDati = NULL;
 							char myScript[256];
-							strncpy(myScript, yytext, 256);
+														
+							strncpy(myScript, yytext, sizeof(myScript) - 1);
+							myScript[sizeof(myScript) - 1] = '\0';
+							
 							yylval->strValue = (char*)malloc(sizeof(char)*strlen(myScript)+1);
 							strcpy(yylval->strValue, myScript);
 							yyextra->bFirstClass = 0;

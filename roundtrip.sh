@@ -1,0 +1,38 @@
+#!/bin/bash
+tmpdir=$(mktemp -d)
+trap 'rm -rf "$tmpdir"' EXIT
+
+regexes=(
+  'a' 'ab' 'abc'
+  '[a-z]' '[0-9]' '[^a-z]' '[abc]'
+  'a*' 'a+' 'a?'
+  'a{3}' 'a{2,5}' 'a{2,}'
+  '.' '\d' '\w' '\s' '\.'
+  '(ab)+' 'a|b' '(a|b)c' 'a(b|c)d'
+  '^abc$' '^a.*b$'
+)
+
+for r in "${regexes[@]}"; do
+  echo "============================================================"
+  echo "REGEX: $r"
+
+  if ! retoit "$r" > "$tmpdir/full.txt" 2> "$tmpdir/err.txt"; then
+    echo "retoit ERRORE:"; cat "$tmpdir/err.txt"; echo; continue
+  fi
+
+  echo "--- A) ittore su output completo ---"
+  ittore "$tmpdir/full.txt" 2>&1
+  echo "(exit $?)"
+
+  grep -v '^#' "$tmpdir/full.txt" \
+    | sed '/^[[:space:]]*$/d' \
+    | sed 's|/\*[^*]*\*/||g' > "$tmpdir/clean.txt"
+
+  echo "--- B) ittore su input pulito ---"
+  cat "$tmpdir/clean.txt"
+  echo ">>> output:"
+  ittore "$tmpdir/clean.txt" 2>&1
+  echo "(exit $?)"
+
+  echo
+done

@@ -31,10 +31,8 @@
 nodeType *con(int t1, Valore value)
 {
     nodeType *p = NULL;
-    size_t nodeSize;
-
-    nodeSize = SIZEOF_NODETYPE + sizeof(conNodeType);
-    if ((p = malloc(nodeSize)) == NULL)
+    
+    if ((p = malloc(sizeof(nodeType))) == NULL)
     {
 		fprintf(stderr, "Errore 'ast con': memoria insufficiente.\n");
 		return NULL;
