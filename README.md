@@ -8,13 +8,11 @@ regexptrans
 
 ## Funzionalità principali
 
-- Supporto completo UTF-8 (lettere accentate, simboli ed emoji trattati come singoli caratteri, inclusi gli intervalli come `[à-è]`).
-- Classi di caratteri positive e negative, intervalli alfabetici/numerici e con escape (`[\x20-\x7e]`, `[\u0041-\u005a]`, `[\012-\015]`), classi POSIX e abbreviazioni (`\d`, `\w`, `\s`, ecc.).
-- Quantificatori avidi (`*`, `+`, `?`, `{m,n}`), riluttanti (`*?`, `+?`, `{m,n}?`) e possessivi (`*+`, `++`, `{m,n}+`).
-- Gruppi catturanti `(...)`, non catturanti `(?:...)`, gruppi con nome `(?<nome>...)` / `(?'nome'...)` / `(?P<nome>...)` e rami vuoti (`(a|)`, `()`).
-- Backreference numerici (`\1`, `\g{1}` con disambiguazione automatica prima di cifre) e nominali (`\k<nome>`, `(?P=nome)`).
-- Lookaround (`(?=...)`, `(?!...)`, `(?<=...)`, `(?<!...)`), ancore (`^`, `$`, `\A`, `\z`, `\Z`, `\b`, `\B`, `\<`, `\>`), `\K` e flag inline (`(?i)`, `(?i:...)`).
-- Proprietà, script e blocchi Unicode (`\p{L}`, `\P{Nd}`, `\p{InCyrillic}`, `\X`).
+- **Caratteri e codifiche**: Supporto UTF-8 completo, classi di caratteri (positive, negative, intervalli, escape, POSIX, ASCII `\cX`) e abbreviazioni (`\d`, `\w`, `\s`).
+- **Quantificatori e gruppi**: Supporto per quantificatori avidi, riluttanti e possessivi; gruppi catturanti, non catturanti, atomici, con nome e rami vuoti.
+- **Riferimenti e logica avanzata**: Backreference numerici e nominali, ricorsioni/subroutine, espressioni condizionali e verbi di controllo del backtracking.
+- **Ancore e pattern speciali**: Lookaround (positivi/negativi, lookbehind), ancore (`^`, `$`, `\b`, ecc.), reset del match `\K`, flag inline e proprietà Unicode.
+
 
 ## Compilazione e installazione
 
