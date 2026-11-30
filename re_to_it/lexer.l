@@ -556,6 +556,8 @@ yycolumn += yyleng;
 					}
 <reprange>.			{yylval->cValue = yytext[0]; return T_CHAR;}					
 "|"					{return T_OR;}
+"^"					{return T_BOL;}
+"$"					{return T_EOL;}
 "+"					{return T_PLUS;}
 "*"					{return T_STAR;}
 "?"					{return T_QUESTION;}
@@ -724,7 +726,7 @@ yycolumn += yyleng;
 						return T_POSIX_UNKNOWN;
 					}
 
-<INITIAL,class>"."	{yyextra->bFirstClass = 0; return T_ANY;}
+"."					{yyextra->bFirstClass = 0; return T_ANY;}
 <INITIAL,class>.	{yylval->cValue = yytext[0]; yyextra->bFirstClass = 0; return T_CHAR;}
 
 %%

@@ -1090,6 +1090,10 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 		{
 			fprintf(stdout, "%s", pTree->u.con.value.strVal);
 		}		
+		else if ( pTree->type1 == AST_ANCHOR_BEGIN || pTree->type1 == AST_ANCHOR_END )
+		{
+			fprintf(stdout, "%c", pTree->u.con.value.cVal);
+		}
 		else if ( pTree->type1 == AST_ANY )
 		{
 			fprintf(stdout, "%c", pTree->u.con.value.cVal);

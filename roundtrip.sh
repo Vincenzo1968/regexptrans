@@ -10,6 +10,9 @@ regexes=(
   '.' '\d' '\w' '\s' '\.'
   '(ab)+' 'a|b' '(a|b)c' 'a(b|c)d'
   '^abc$' '^a.*b$'
+  '^a|b$' 'a|^b' 'a$|b' '(^a)'
+  'a{2}?b' 'a{2,3}+b' 'a{2,}?b'
+  '[.]' '[[:^digit:]]'
 )
 
 for r in "${regexes[@]}"; do

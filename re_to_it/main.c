@@ -1075,6 +1075,28 @@ void printUnicodeProperties(int prop, int pos)
 	}
 }
 
+/* "N", "N a M" oppure "almeno N" ripetizioni di op[2] */
+static void printRepRange(nodeType *pTree, TranslateParams *pParams)
+{
+	if ( pTree->u.opr.op[0]->u.con.value.iVal == pTree->u.opr.op[1]->u.con.value.iVal )
+	{
+		translate(pTree->u.opr.op[0], pParams);
+	}
+	else if ( pTree->u.opr.op[1]->u.con.value.iVal > 0 )
+	{
+		translate(pTree->u.opr.op[0], pParams);
+		fprintf(stdout, " a ");
+		translate(pTree->u.opr.op[1], pParams);
+	}
+	else
+	{
+		fprintf(stdout, "almeno ");
+		translate(pTree->u.opr.op[0], pParams);
+	}
+	fprintf(stdout, " ripetizioni di ");
+	translate(pTree->u.opr.op[2], pParams);
+}
+
 void translate(nodeType *pTree, TranslateParams *pParams)
 {
     if (!pTree)
@@ -1103,6 +1125,14 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 				fprintf(stdout, "\"\\%c\"", c);
 			else
 				fprintf(stdout, "\"%c\"", c);
+		}
+		else if ( pTree->type1 == AST_ANCHOR_BEGIN )
+		{
+			fprintf(stdout, "inizio della linea /*(o stringa)*/");
+		}
+		else if ( pTree->type1 == AST_ANCHOR_END )
+		{
+			fprintf(stdout, "fine della linea /*(o stringa)*/");
 		}
 		else if ( pTree->type1 == AST_ANY )
 		{
@@ -1365,28 +1395,8 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 				fprintf(stdout, "zero o uno ");
 				translate(pTree->u.opr.op[0], pParams);						
 				return;
-			case AST_REPRANGE:   /* idem per AST_LAZY_REPRANGE e AST_POSSESSIVE_REPRANGE */
-				if ( pTree->u.opr.op[0]->u.con.value.iVal == pTree->u.opr.op[1]->u.con.value.iVal )
-				{
-					translate(pTree->u.opr.op[0], pParams);
-					fprintf(stdout, " ripetizioni di ");
-					translate(pTree->u.opr.op[2], pParams);
-				}
-				else if ( pTree->u.opr.op[1]->u.con.value.iVal > 0 )
-				{
-					translate(pTree->u.opr.op[0], pParams);
-					fprintf(stdout, " a ");
-					translate(pTree->u.opr.op[1], pParams);
-					fprintf(stdout, " ripetizioni di ");
-					translate(pTree->u.opr.op[2], pParams);
-				}
-				else
-				{
-					fprintf(stdout, "almeno ");
-					translate(pTree->u.opr.op[0], pParams);
-					fprintf(stdout, " ripetizioni di ");
-					translate(pTree->u.opr.op[2], pParams);
-				}
+			case AST_REPRANGE:
+				printRepRange(pTree, pParams);
 				return;
 			case AST_LAZY_STAR:
 				fprintf(stdout, "zero o più ");
@@ -1407,27 +1417,9 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 				translate(pTree->u.opr.op[1], pParams);
 				return;																		
 			case AST_LAZY_REPRANGE:
-				if ( pTree->u.opr.op[0]->u.con.value.iVal == pTree->u.opr.op[1]->u.con.value.iVal )
-				{
-					translate(pTree->u.opr.op[0], pParams);
-					fprintf(stdout, " ripetizioni di ");
-					translate(pTree->u.opr.op[2], pParams);
-				}
-				else if ( pTree->u.opr.op[1]->u.con.value.iVal > 0 )
-				{
-					translate(pTree->u.opr.op[0], pParams);
-					fprintf(stdout, " a ");
-					translate(pTree->u.opr.op[1], pParams);
-					fprintf(stdout, " ripetizioni di ");
-					translate(pTree->u.opr.op[2], pParams);
-				}
-				else
-				{
-					fprintf(stdout, "almeno ");
-					translate(pTree->u.opr.op[0], pParams);
-					fprintf(stdout, " ripetizioni di ");
-					translate(pTree->u.opr.op[2], pParams);
-				}
+				printRepRange(pTree, pParams);
+				fprintf(stdout, " riluttante /*(fino alla corrispondenza più vicina di)*/ \n");
+				translate(pTree->u.opr.op[3], pParams);
 				return;			
 			case AST_POSSESSIVE_STAR:
 				fprintf(stdout, "zero o più ");
@@ -1448,27 +1440,9 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 				translate(pTree->u.opr.op[1], pParams);
 				return;																		
 			case AST_POSSESSIVE_REPRANGE:
-				if ( pTree->u.opr.op[0]->u.con.value.iVal == pTree->u.opr.op[1]->u.con.value.iVal )
-				{
-					translate(pTree->u.opr.op[0], pParams);
-					fprintf(stdout, " ripetizioni di ");
-					translate(pTree->u.opr.op[2], pParams);
-				}
-				else if ( pTree->u.opr.op[1]->u.con.value.iVal > 0 )
-				{
-					translate(pTree->u.opr.op[0], pParams);
-					fprintf(stdout, " a ");
-					translate(pTree->u.opr.op[1], pParams);
-					fprintf(stdout, " ripetizioni di ");
-					translate(pTree->u.opr.op[2], pParams);
-				}
-				else
-				{
-					fprintf(stdout, "almeno ");
-					translate(pTree->u.opr.op[0], pParams);
-					fprintf(stdout, " ripetizioni di ");
-					translate(pTree->u.opr.op[2], pParams);
-				}
+				printRepRange(pTree, pParams);
+				fprintf(stdout, " possessivo /*(l'intera stringa cercata deve corrisponderre interamente al pattern)*/ \n");
+				translate(pTree->u.opr.op[3], pParams);
 				return;							
 			case AST_GROUP:
 				pParams->arrayGroups[pParams->countGroups++] = pTree->u.opr.op[0];
@@ -1537,12 +1511,10 @@ void translate(nodeType *pTree, TranslateParams *pParams)
     }    
 }
 
-char* prescan(char const *s, char const *szExeName, int *bBegin, int *bEnd)
+char* prescan(char const *s, char const *szExeName)
 {
 	char *retString = NULL;
 	int len;
-	
-	*bBegin = *bEnd = 0;
 	
 	len = strlen(s);
 	if ( len <= 0 )
@@ -1551,21 +1523,11 @@ char* prescan(char const *s, char const *szExeName, int *bBegin, int *bEnd)
 		return NULL;
 	}
 		
-	if ( s[0] == '^' )
-		*bBegin = 1;
-		
-	if ( s[len-1] == '$' )
-		*bEnd = 1;
-		
 	if ( s[len-1] == '\\' )
 	{
 		fprintf(stderr, "Errore: Carattere \"backslash\" alla fine della riga\n");
 		return NULL;		
 	}
-		
-		
-	if ( len >= 2 && s[len-2] == '\\' )
-		*bEnd = 0;
 		
 	retString = (char*)malloc(sizeof(char) * (len + 1));
 	if ( !retString )
@@ -1573,19 +1535,38 @@ char* prescan(char const *s, char const *szExeName, int *bBegin, int *bEnd)
 		fprintf(stderr, "Errore prescan: memoria insufficiente.\n");
 		return NULL;
 	}
-	retString[0] = '\0';
-	
-	if ( *bBegin )
-		strncpy(retString, s + 1, len + 1);
-	else
-		strncpy(retString, s, len + 1);
-		
-	len = strlen(retString);
-		
-	if ( *bEnd )
-		retString[len - 1] = '\0';
+	strcpy(retString, s);
 	
 	return retString;	
+}
+
+/*
+ * Se l'espressione non ha alternative al livello principale, le ancore ^ iniziale
+ * e $ finale valgono per tutta l'espressione: le toglie dall'albero, cosi' da
+ * poterle descrivere nell'intestazione. In tutti gli altri casi restano al loro
+ * posto e vengono tradotte da translate().
+ */
+static nodeType* extractAnchor(nodeType *pTree, int anchorType, int side, int *bFound)
+{
+	nodeType **ppNode = &pTree;
+	nodeType *pParent;
+	
+	while ( (*ppNode)->type == typeOpr && (*ppNode)->u.opr.oper == AST_CONCATENATION )
+	{
+		pParent = *ppNode;
+		if ( pParent->u.opr.op[side]->type == typeCon && pParent->u.opr.op[side]->type1 == anchorType )
+		{
+			/* la concatenazione viene sostituita dall'altro suo operando */
+			*ppNode = pParent->u.opr.op[1 - side];
+			freeNode(pParent->u.opr.op[side]);
+			free(pParent);
+			*bFound = 1;
+			break;
+		}
+		ppNode = &(pParent->u.opr.op[side]);
+	}
+	
+	return pTree;
 }
 
 /*
@@ -1598,7 +1579,7 @@ int main ( int argc, char * argv[] )
 	nodeType *pTree = NULL;
 	MyLexParam lexParam;
 	TranslateParams tParams;
-	int bBegin, bEnd;
+	int bBegin = 0, bEnd = 0;
 	char *strNew = NULL;
 	int countGroups = 0;
 	
@@ -1636,11 +1617,11 @@ int main ( int argc, char * argv[] )
 		lexParam.pHT_UnicodeBlocks[i] = NULL;
 	}
 					
-	strNew = prescan(argv[1], argv[0], &bBegin, &bEnd);
+	strNew = prescan(argv[1], argv[0]);
 	if ( strNew == NULL )
 		return -1;
 			
-	if ( bBegin && bEnd && strlen(argv[1]) == 2 )
+	if ( strcmp(argv[1], "^$") == 0 )
 	{
 		fprintf(stdout, "\n# L'espressione regolare '%s' si legge:\n\n", argv[1]);
 		fprintf(stdout, "linea /*(o stringa)*/ vuota\n\n");
@@ -1657,8 +1638,6 @@ int main ( int argc, char * argv[] )
 		goto uscita;
 	
 	lexParam.bFirstClass = 1;
-	lexParam.bBegin = bBegin;
-	lexParam.bEnd = bEnd;
 			
 	yylex_init_extra(&lexParam, &scanner);
 	yy_scan_string(strNew, scanner);
@@ -1682,6 +1661,9 @@ int main ( int argc, char * argv[] )
 	}
 
 	fprintf(stdout, "\n# L'espressione regolare '%s' si legge:\n\n", argv[1]);
+	
+	pTree = extractAnchor(pTree, AST_ANCHOR_BEGIN, 0, &bBegin);
+	pTree = extractAnchor(pTree, AST_ANCHOR_END, 1, &bEnd);
 	
 	if ( bBegin && bEnd )
 		fprintf(stdout, "all'inizio e alla fine della linea /*(o stringa)*/ :\n");

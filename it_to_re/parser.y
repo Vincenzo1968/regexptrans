@@ -78,7 +78,7 @@ void yyerror(YYLTYPE *locp, void *scanner, nodeType **pTree, char const *szInput
 
 %type <nPtr> string char posix_char any unicode_any unicode_prop /*unicode_prop-neg*/ backref nul octal hex unicode
 %type <nPtr> goal re union simple_re concatenation basic_re star plus question reprange
-%type <nPtr> lookaround group elementary_re set positive_set negative_set set_items set_item range
+%type <nPtr> anchor lookaround group elementary_re set positive_set negative_set set_items set_item range
 
 %lex-param {void * scanner}
 %parse-param {void * scanner}
@@ -149,6 +149,22 @@ basic_re:		elementary_re {$$ = $1;}
 				| plus {$$ = $1;}
 				| question {$$ = $1;}
 				| reprange {$$ = $1;}
+				| anchor {$$ = $1;}
+				;
+				
+anchor:
+				T_KW_INIZIO T_KW_DELLA T_KW_LINEA
+				{
+					Valore val;
+					val.cVal = '^';
+					$$ = con(AST_ANCHOR_BEGIN, val);
+				}
+				| T_KW_FINE T_KW_DELLA T_KW_LINEA
+				{
+					Valore val;
+					val.cVal = '$';
+					$$ = con(AST_ANCHOR_END, val);
+				}
 				;
 				
 lookaround:		T_KW_SE T_KW_E T_KW_SOLO T_KW_SE T_KW_SEGUITO T_KW_DA T_LPAREN re T_RPAREN

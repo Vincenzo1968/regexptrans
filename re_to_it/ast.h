@@ -222,8 +222,8 @@ typedef enum _enumTipo1
     AST_ANY,
     AST_UNICODE_ANY,
     AST_BACKREF,
-    AST_BEGIN,
-    AST_END
+    AST_ANCHOR_BEGIN,
+    AST_ANCHOR_END
 } enumTipo1;
 
 typedef union _Valore
@@ -267,8 +267,6 @@ typedef struct nodeTypeTag
 typedef struct _MyLexParam
 {
 	int bFirstClass;
-	int bBegin;
-	int bEnd;
 	int prevState;
 	HashTable **pHT_UnicodeScripts;
 	HashTable **pHT_UnicodeBlocks;

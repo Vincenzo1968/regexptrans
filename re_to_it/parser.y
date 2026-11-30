@@ -48,6 +48,7 @@ void yyerror(YYLTYPE *locp, void *scanner, nodeType **pTree, char const *szInput
 %token T_OR T_PLUS T_STAR T_QUESTION T_RANGE T_LPAREN T_RPAREN T_BEGIN_NEG_SET T_BEGIN_POS_SET T_END_SET T_ANY T_UNICODE_ANY T_LBRACE T_RBRACE T_COMMA
 %token T_OPEN_POSITIVE_LOOKAHEAD T_OPEN_NEGATIVE_LOOKAHEAD T_OPEN_POSITIVE_LOOKBEHIND T_OPEN_NEGATIVE_LOOKBEHIND
 %token T_KAPPA T_UNICODE_START T_UNICODE_START_NEG
+%token T_BOL T_EOL
 %token <cValue> T_POSIX_ALNUM T_POSIX_ALPHA T_POSIX_ASCII T_POSIX_BLANK T_POSIX_CNTRL T_POSIX_DIGIT T_POSIX_GRAPH
 %token <cValue> T_POSIX_LOWER T_POSIX_PRINT T_POSIX_PUNCT T_POSIX_SPACE T_POSIX_UPPER T_POSIX_WORD T_POSIX_XDIGIT
 %token <cValue> T_CHAR T_SPECIAL T_NUL
@@ -58,7 +59,7 @@ void yyerror(YYLTYPE *locp, void *scanner, nodeType **pTree, char const *szInput
 
 %type <nPtr> char any unicode_any unicode_prop unicode_prop_neg backref nul octal hex unicode
 %type <nPtr> goal re union simple_re concatenation basic_re star plus question reprange
-%type <nPtr> lookaround group elementary_re set positive_set negative_set set_items set_item range
+%type <nPtr> anchor lookaround group elementary_re set positive_set negative_set set_items set_item range
 
 %lex-param {void * scanner}
 %parse-param {void * scanner}
@@ -106,6 +107,22 @@ basic_re:
 				| question {$$ = $1;}
 				| reprange {$$ = $1;}
 				| elementary_re {$$ = $1;}
+				| anchor {$$ = $1;}
+				;
+				
+anchor:
+				T_BOL
+				{
+					Valore val;
+					val.cVal = '^';
+					$$ = con(AST_ANCHOR_BEGIN, val);
+				}
+				| T_EOL
+				{
+					Valore val;
+					val.cVal = '$';
+					$$ = con(AST_ANCHOR_END, val);
+				}
 				;
 				
 lookaround:		T_OPEN_POSITIVE_LOOKAHEAD re T_RPAREN
@@ -530,7 +547,7 @@ char:
 				| T_POSIX_DIGIT
 				{
 					Valore val;
-					val.cVal = '.';
+					val.cVal = $1;
 					$$ = con(AST_POSIX_DIGIT, val);				
 				}
 				| T_POSIX_GRAPH
@@ -729,14 +746,9 @@ void yyerror(YYLTYPE *locp, void *scanner, nodeType **pTree, char const *szInput
 {
 	int i;
 	
+	UNUSED(scanner);
 	UNUSED(pTree);
 	UNUSED(countGroups);
-	
-	if ( yyget_extra(scanner)->bBegin )
-	{
-		locp->first_column++;
-		locp->last_column++;
-	}
 	
     fprintf(stdout, "Errore colonne %d:%d -> %s\n", locp->first_column, locp->last_column, msg);
     fprintf(stdout, "%s\n", szInput);

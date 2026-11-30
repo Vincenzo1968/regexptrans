@@ -228,7 +228,9 @@ typedef enum _enumTipo1
     AST_BEGIN,
     AST_END,
     AST_BEGIN_END,
-    AST_VOID_LINE
+    AST_VOID_LINE,
+    AST_ANCHOR_BEGIN,
+    AST_ANCHOR_END
 } enumTipo1;
 
 typedef union _Valore
