@@ -35,6 +35,41 @@
 
 int yylex(YYSTYPE * yylval_param, YYLTYPE * yylloc_param, yyscan_t yyscanner);
 void yyerror(YYLTYPE *locp, void *scanner, nodeType **pTree, char const *szInput, int *countGroups, char const *msg);
+
+static int is_valid_flags(const char *s)
+{
+	int i = 0;
+	int seen_dash = 0;
+	int before_dash = 0;
+	int after_dash = 0;
+	if ( !s || !s[0] )
+		return 0;
+	while ( s[i] )
+	{
+		char c = s[i];
+		if ( c == '-' )
+		{
+			if ( seen_dash )
+				return 0;
+			seen_dash = 1;
+		}
+		else if ( c == 'i' || c == 'm' || c == 's' || c == 'x' || c == 'U' )
+		{
+			if ( seen_dash )
+				after_dash++;
+			else
+				before_dash++;
+		}
+		else
+		{
+			return 0;
+		}
+		i++;
+	}
+	if ( seen_dash && after_dash == 0 )
+		return 0;
+	return (before_dash + after_dash) > 0;
+}
 %}
 
 %union {
@@ -65,8 +100,8 @@ void yyerror(YYLTYPE *locp, void *scanner, nodeType **pTree, char const *szInput
 %token T_KW_PARENTESI T_KW_VIRGOLETTE T_KW_APERTA T_KW_CHIUSA T_KW_APERTE T_KW_CHIUSE T_KW_CONNESSIONE T_KW_CITAZIONE 
 %token T_KW_INVISIBILI T_KW_CODE T_KW_POINT T_KW_UTILIZZATI T_KW_LATIN1 T_KW_INDICATORE T_KW_FORMATTAZIONE T_KW_RISERVATO T_KW_USO T_KW_PRIVATO
 %token T_KW_PER T_KW_SURROGATI T_KW_CODIFICA T_KW_UTF16 T_KW_CUI T_KW_E_VERBO T_KW_STATO T_KW_ASSEGNATO T_KW_NESSUN T_KW_BLOCCO T_KW_ALLA T_KW_APPARTENGA
-%token T_KW_VUOTA T_KW_DELLA T_KW_FINE
-%token T_KW_ASSOLUTO T_KW_ASSOLUTA T_KW_CATTURANTE T_KW_STRINGA;
+%token T_KW_VUOTA T_KW_VUOTO T_KW_DELLA T_KW_FINE T_KW_RIFERIMENTO T_KW_OPZIONI
+%token T_KW_ASSOLUTO T_KW_ASSOLUTA T_KW_CATTURANTE T_KW_STRINGA
 
 %token T_LPAREN T_RPAREN T_BEGIN_NEG_SET T_BEGIN_POS_SET T_END_SET T_COMMA T_COLON T_DIV
 %token <utf8Value> T_CHAR
@@ -82,8 +117,9 @@ void yyerror(YYLTYPE *locp, void *scanner, nodeType **pTree, char const *szInput
 */
 
 %type <nPtr> string char posix_char any unicode_any unicode_prop /*unicode_prop-neg*/ backref nul octal hex unicode
-%type <nPtr> goal re union simple_re concatenation basic_re star plus question reprange
-%type <nPtr> anchor lookaround group elementary_re set positive_set negative_set set_items set_item range
+%type <nPtr> goal re branch simple_re concatenation basic_re star plus question reprange inline_flags
+%type <nPtr> anchor lookaround group elementary_re set positive_set negative_set set_items set_item range_endpoint range
+%type <strValue> group_name
 
 %lex-param {void * scanner}
 %parse-param {void * scanner}
@@ -97,38 +133,42 @@ goal:			re { *pTree = $1; $$ = NULL; }
 				;
 
 re:
-				union {$$ = $1;}
-				| simple_re {$$ = $1;}
-				| simple_re T_KW_MA T_KW_IL T_KW_MATCH T_KW_RESTITUITO T_KW_SARA simple_re
+				branch { $$ = $1; }
+				| re T_KW_OPPURE branch
 				{
-					$$ = opr(AST_KAPPA, 2, $1, $7);
+					$$ = opr(AST_OR, 2, $1, $3);
 				}
 				| T_KW_LINEA T_KW_VUOTA
 				{
 					Valore val;
-					val.iVal = 1;					
+					val.iVal = 1;
 					$$ = con(AST_VOID_LINE, val);
 				}
 				| T_KW_ALL T_APICE T_KW_INIZIO T_KW_E T_KW_ALLA T_KW_FINE T_KW_DELLA T_KW_LINEA T_COLON simple_re
 				{
 					$$ = opr(AST_BEGIN_END, 1, $10);
-				}			
+				}
 				| T_KW_ALL T_APICE T_KW_INIZIO T_KW_DELLA T_KW_LINEA T_COLON simple_re
 				{
-					
 					$$ = opr(AST_BEGIN, 1, $7);
-				}							
+				}
 				| T_KW_ALLA T_KW_FINE T_KW_DELLA T_KW_LINEA T_COLON simple_re
 				{
-					
 					$$ = opr(AST_END, 1, $6);
-				}											
+				}
 				;
-								
-union:
-				re T_KW_OPPURE simple_re
-				{										
-					$$ = opr(AST_OR, 2, $1, $3);
+
+branch:
+				T_KW_VUOTO
+				{
+					Valore val;
+					val.iVal = 0;
+					$$ = con(AST_EMPTY, val);
+				}
+				| simple_re { $$ = $1; }
+				| simple_re T_KW_MA T_KW_IL T_KW_MATCH T_KW_RESTITUITO T_KW_SARA simple_re
+				{
+					$$ = opr(AST_KAPPA, 2, $1, $7);
 				}
 				;
 				
@@ -155,6 +195,25 @@ basic_re:		elementary_re {$$ = $1;}
 				| reprange {$$ = $1;}
 				| anchor {$$ = $1;}
 				| lookaround {$$ = $1;}
+				| inline_flags { $$ = $1; }
+				;
+				
+inline_flags:
+				T_KW_OPZIONI group_name
+				{
+					Valore val;
+					if ( !is_valid_flags($2) )
+					{
+						char szError[1024];
+						snprintf(szError, sizeof(szError), "opzioni regex non valide '%s'.\n", $2);
+						yyerror(&@2, scanner, pTree, szInput, countGroups, szError);
+						free($2);
+						$$ = NULL;
+						YYABORT;
+					}
+					val.strVal = $2;
+					$$ = con(AST_INLINE_FLAGS, val);
+				}
 				;
 				
 anchor:
@@ -370,6 +429,49 @@ group:
 				| T_KW_GRUPPO T_KW_NON T_KW_CATTURANTE T_LPAREN re T_RPAREN
 				{
 					$$ = opr(AST_NONCAP_GROUP, 1, $5);
+				}
+				| T_KW_GRUPPO group_name T_LPAREN
+				{
+					HashTable *pDati = NULL;
+					HashTable **ht = yyget_extra(scanner)->pHT_NamedGroups;
+					(*countGroups)++;
+					if ( ht && htFind(ht, $2, &pDati) == -1 )
+						htInsert(ht, $2, "", "");
+				}
+				re T_RPAREN
+				{
+					Valore val;
+					nodeType *pName;
+					val.strVal = $2;
+					pName = con(AST_GROUP_NAME, val);
+					$$ = opr(AST_NAMED_GROUP, 2, pName, $5);
+				}
+				| T_KW_GRUPPO T_KW_CON T_KW_OPZIONI group_name T_LPAREN re T_RPAREN
+				{
+					Valore val;
+					nodeType *pFlags;
+					if ( !is_valid_flags($4) )
+					{
+						char szError[1024];
+						snprintf(szError, sizeof(szError), "opzioni regex non valide '%s'.\n", $4);
+						yyerror(&@4, scanner, pTree, szInput, countGroups, szError);
+						free($4);
+						freeNode($6);
+						$$ = NULL;
+						YYABORT;
+					}
+					val.strVal = $4;
+					pFlags = con(AST_INLINE_FLAGS, val);
+					$$ = opr(AST_FLAGS_GROUP, 2, pFlags, $6);
+				}
+				;
+
+group_name:
+				T_STRING { $$ = $1; }
+				| T_CHAR
+				{
+					$$ = (char*)malloc(strlen($1) + 1);
+					strcpy($$, $1);
 				}
 				;
 												
@@ -926,6 +1028,23 @@ backref:
 						YYABORT;
 					}
 					$$ = con(AST_BACKREF, val);
+				}
+				| T_KW_RIFERIMENTO T_KW_A T_KW_GRUPPO group_name
+				{
+					Valore val;
+					HashTable *pDati = NULL;
+					HashTable **ht = yyget_extra(scanner)->pHT_NamedGroups;
+					if ( !ht || htFind(ht, $4, &pDati) == -1 )
+					{
+						char szError[1024];
+						snprintf(szError, sizeof(szError), "backreference: riferimento a gruppo '%s' non valido.\n", $4);
+						yyerror(&@4, scanner, pTree, szInput, countGroups, szError);
+						free($4);
+						$$ = NULL;
+						YYABORT;
+					}
+					val.strVal = $4;
+					$$ = con(AST_NAMED_BACKREF, val);
 				}				
 				;
 
@@ -1332,24 +1451,25 @@ set_items:
 				| set_items T_COMMA set_item { $$ = opr(AST_SET_ITEMS, 2, $1, $3); }
 				;
 				
+range_endpoint:
+				char {$$ = $1;}
+				| octal {$$ = $1;}
+				| hex {$$ = $1;}
+				| unicode {$$ = $1;}
+				| nul {$$ = $1;}
+				;
+
 set_item:
 				range {$$ = $1;}
-				| char {$$ = $1;}
+				| range_endpoint {$$ = $1;}
 				| posix_char {$$ = $1;}
 				| any {$$ = $1;}
 				| unicode_any {$$ = $1;}
-				| unicode {$$ = $1;}
-				| hex {$$ = $1;}
-				| nul {$$ = $1;}
 				| unicode_prop {$$ = $1;}
-				| octal {$$ = $1;}
-				/*
-				| unicode_prop_neg {$$ = $1;}
-				*/
 				;
-				
+
 range:
-				T_KW_UN T_KW_CARATTERE T_KW_TRA char T_KW_E char
+				T_KW_UN T_KW_CARATTERE T_KW_TRA range_endpoint T_KW_E range_endpoint
 				{
 					$$ = opr(AST_RANGE, 2, $4, $6);
 				}
@@ -1357,42 +1477,15 @@ range:
 				{
 					$$ = opr(AST_RANGE, 2, $4, $6);
 				}
-				| T_KW_UN T_KW_CARATTERE T_KW_TRA posix_char T_KW_E char
+				| T_KW_UN T_KW_CARATTERE T_KW_TRA posix_char T_KW_E range_endpoint
 				{
 					$$ = opr(AST_RANGE, 2, $4, $6);
 				}
-				| T_KW_UN T_KW_CARATTERE T_KW_TRA char T_KW_E posix_char
+				| T_KW_UN T_KW_CARATTERE T_KW_TRA range_endpoint T_KW_E posix_char
 				{
 					$$ = opr(AST_RANGE, 2, $4, $6);
 				}
-				/*
-				| unicode_prop T_RANGE unicode_prop
-				{
-					$$ = opr(AST_RANGE, 2, $1, $3);
-				}
-				| unicode_prop T_RANGE char
-				{
-					$$ = opr(AST_RANGE, 2, $1, $3);
-				}				
-				| char T_RANGE unicode_prop
-				{
-					$$ = opr(AST_RANGE, 2, $1, $3);
-				}
-				| unicode_prop_neg T_RANGE unicode_prop_neg
-				{
-					$$ = opr(AST_RANGE, 2, $1, $3);
-				}
-				| unicode_prop_neg T_RANGE char
-				{
-					$$ = opr(AST_RANGE, 2, $1, $3);
-				}				
-				| char T_RANGE unicode_prop_neg
-				{
-					$$ = opr(AST_RANGE, 2, $1, $3);
-				}
-				*/										
-				;
-				
+				;			
 %%
 
 void yyerror(YYLTYPE *locp, void *scanner, nodeType **pTree, char const *szInput, int *countGroups, char const *msg)

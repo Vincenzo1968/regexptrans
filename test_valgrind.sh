@@ -89,6 +89,12 @@ valid_regexes=(
   '(?=a)b' '(?!a)b' '(?<=a)b' '(?<!a)b' 'a(?=b)'
   '\p{L}' '\P{Nd}' '[\p{Lm}\p{Z}]' '\p{Zs}\p{Me}' '\p{Hebrew}\p{Hiragana}'
   '\p{Inherited}' '\p{InGujarati}' '[\p{InCyrillic}]' '\X'
+  'a|'
+  '\.+'
+  '()' '(?:)' '(a|)' '(|a)' '(a||b)' 'a|' '|a' '(?=)' '()+' 'foo\Kbar|baz'
+  '[\x{20}-\x{7e}]' '[\x20-\x7e]' '[\u0041-\u005a]' '[\012-\015]' '[\0-\037]' '[\101-\132]' '[\x41-Z]' '[A-\x5a]'
+  '(?<id>\d+)-(a)\2\k<id>' "(?'w'\w+)\k'w'" '(?P<a>x)(?P=a)' '(?<n>a)\g{n}' '(?<a>(?<b>x)\k<b>\k<a>)'
+  '(?i)ciao' '(?-i)ciao' '(?im-s)a' '(?i:abc)' '(?ms:^a.*b$)' '(?i)(?<id>\d+)\k<id>'
   'à' 'à+' '[àè]' '[à-è]' 'perché' '€+' '[€£]' '😀+'
 )
 
@@ -116,6 +122,29 @@ else
   echo "[OK] output verificato: $(tr -d '[:space:]' < "$tmpdir/out.txt")"
   pass=$((pass + 1))
 fi
+
+printf 'uno o più "abc"\n' > "$tmpdir/it_str_quant.txt"
+run_vg "ittore stringa multi-char +" 1 "$ITTORE" "$tmpdir/it_str_quant.txt"
+if [ "$(tr -d '[:space:]' < "$tmpdir/out.txt")" != '(?:abc)+' ]; then
+  echo "[FAIL][OUTPUT ATTESO '(?:abc)+'] ottenuto: $(cat "$tmpdir/out.txt")"
+  fail=$((fail + 1))
+else
+  echo "[OK] output verificato: $(tr -d '[:space:]' < "$tmpdir/out.txt")"
+  pass=$((pass + 1))
+fi
+
+printf '2 ripetizioni di "ciao" riluttante\n' > "$tmpdir/it_str_quant2.txt"
+run_vg "ittore stringa multi-char {2}?" 1 "$ITTORE" "$tmpdir/it_str_quant2.txt"
+if [ "$(tr -d '[:space:]' < "$tmpdir/out.txt")" != '(?:ciao){2}?' ]; then
+  echo "[FAIL][OUTPUT ATTESO '(?:ciao){2}?'] ottenuto: $(cat "$tmpdir/out.txt")"
+  fail=$((fail + 1))
+else
+  echo "[OK] output verificato: $(tr -d '[:space:]' < "$tmpdir/out.txt")"
+  pass=$((pass + 1))
+fi
+
+printf 'opzioni "z"\n' > "$tmpdir/bad_flags.txt"
+run_vg "ittore opzioni non valide" 0 "$ITTORE" "$tmpdir/bad_flags.txt"
 
 printf '// commento\n# altro\n/* multi\nlinea */\n"a"\nseguito da "b"\n' > "$tmpdir/it_comments.txt"
 run_vg "ittore commenti" 1 "$ITTORE" "$tmpdir/it_comments.txt"
@@ -158,7 +187,8 @@ invalid_regexes=(
   '[:alpha:]'
   '[[:bogus:]]'
   '*'
-  'a|'
+  '[\x7e-\x20]' '[\u005a-\u0041]' '[\015-\012]' '[\x41-0]'
+  '\k<inesistente>' '(?P=inesistente)' '(?z)a'
   '(a|[z-a])'
 )
 

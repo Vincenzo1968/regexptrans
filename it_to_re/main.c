@@ -1116,6 +1116,31 @@ static void emit_char(TranslateParams *pParams, char c)
 	fprintf(stdout, "%c", c);
 }
 
+static int is_single_regex_atom_str(const char *s)
+{
+	if ( !s || !s[0] )
+		return 1;
+	// singolo escape prodotto da retoit, es. "\." o "\+" 
+	if ( s[0] == '\\' && s[1] != '\0' && s[2] == '\0' )
+		return 1;
+	return 0;
+}
+
+static void emit_quantified_operand(nodeType *op, TranslateParams *pParams)
+{
+	if ( op && op->type == typeCon && op->type1 == AST_STRING &&
+		 !is_single_regex_atom_str(op->u.con.value.strVal) )
+	{
+		emit_str(pParams, "(?:");
+		translate(op, pParams);
+		emit_char(pParams, ')');
+	}
+	else
+	{
+		translate(op, pParams);
+	}
+}
+
 void translate(nodeType *pTree, TranslateParams *pParams)
 {
 	if (!pTree)
@@ -1138,6 +1163,18 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 			{
 				emit_str(pParams, s);
 			}
+		}
+		else if ( pTree->type1 == AST_NAMED_BACKREF )
+		{
+			emit_str(pParams, "\\k<");
+			emit_str(pParams, pTree->u.con.value.strVal);
+			emit_char(pParams, '>');
+		}
+		else if ( pTree->type1 == AST_INLINE_FLAGS )
+		{
+			emit_str(pParams, "(?");
+			emit_str(pParams, pTree->u.con.value.strVal);
+			emit_char(pParams, ')');
 		}
 		else if ( pTree->type1 == AST_STRING )
 		{
@@ -1276,6 +1313,10 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 		{
 			emit_str(pParams, "^$");
 		}
+		else if ( pTree->type1 == AST_EMPTY )
+		{
+			return;
+		}
 		return;
 
 	case typeOpr:
@@ -1291,19 +1332,19 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 			translate(pTree->u.opr.op[1], pParams);
 			return;
 		case AST_STAR:
-			translate(pTree->u.opr.op[0], pParams);
+			emit_quantified_operand(pTree->u.opr.op[0], pParams);
 			emit_char(pParams, '*');
 			return;
 		case AST_PLUS:
-			translate(pTree->u.opr.op[0], pParams);
+			emit_quantified_operand(pTree->u.opr.op[0], pParams);
 			emit_char(pParams, '+');
 			return;
 		case AST_QUESTION:
-			translate(pTree->u.opr.op[0], pParams);
+			emit_quantified_operand(pTree->u.opr.op[0], pParams);
 			emit_char(pParams, '?');
 			return;
 		case AST_REPRANGE:
-			translate(pTree->u.opr.op[2], pParams);
+			emit_quantified_operand(pTree->u.opr.op[2], pParams);
 			emit_char(pParams, '{');
 			translate(pTree->u.opr.op[0], pParams);
 			if ( pTree->u.opr.op[1]->u.con.value.iVal < 0 )
@@ -1322,19 +1363,19 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 			}
 			return;
 		case AST_LAZY_STAR:
-			translate(pTree->u.opr.op[0], pParams);
+			emit_quantified_operand(pTree->u.opr.op[0], pParams);
 			emit_str(pParams, "*?");
 			return;
 		case AST_LAZY_PLUS:
-			translate(pTree->u.opr.op[0], pParams);
+			emit_quantified_operand(pTree->u.opr.op[0], pParams);
 			emit_str(pParams, "+?");
 			return;
 		case AST_LAZY_QUESTION:
-			translate(pTree->u.opr.op[0], pParams);
+			emit_quantified_operand(pTree->u.opr.op[0], pParams);
 			emit_str(pParams, "??");
 			return;
 		case AST_LAZY_REPRANGE:
-			translate(pTree->u.opr.op[2], pParams);
+			emit_quantified_operand(pTree->u.opr.op[2], pParams);
 			emit_char(pParams, '{');
 			translate(pTree->u.opr.op[0], pParams);
 			if ( pTree->u.opr.op[1]->u.con.value.iVal < 0 )
@@ -1353,19 +1394,19 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 			}
 			return;
 		case AST_POSSESSIVE_STAR:
-			translate(pTree->u.opr.op[0], pParams);
+			emit_quantified_operand(pTree->u.opr.op[0], pParams);
 			emit_str(pParams, "*+");
 			return;
 		case AST_POSSESSIVE_PLUS:
-			translate(pTree->u.opr.op[0], pParams);
+			emit_quantified_operand(pTree->u.opr.op[0], pParams);
 			emit_str(pParams, "++");
 			return;
 		case AST_POSSESSIVE_QUESTION:
-			translate(pTree->u.opr.op[0], pParams);
+			emit_quantified_operand(pTree->u.opr.op[0], pParams);
 			emit_str(pParams, "?+");
 			return;
 		case AST_POSSESSIVE_REPRANGE:
-			translate(pTree->u.opr.op[2], pParams);
+			emit_quantified_operand(pTree->u.opr.op[2], pParams);
 			emit_char(pParams, '{');
 			translate(pTree->u.opr.op[0], pParams);
 			if ( pTree->u.opr.op[1]->u.con.value.iVal < 0 )
@@ -1389,11 +1430,26 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 			translate(pTree->u.opr.op[0], pParams);
 			emit_char(pParams, ')');
 			return;
+		case AST_NAMED_GROUP:
+				pParams->countGroups++;
+				emit_str(pParams, "(?<");
+				emit_str(pParams, pTree->u.opr.op[0]->u.con.value.strVal);
+				emit_char(pParams, '>');
+				translate(pTree->u.opr.op[1], pParams);
+				emit_char(pParams, ')');
+				return;
 		case AST_NONCAP_GROUP:
 			emit_str(pParams, "(?:");
 			translate(pTree->u.opr.op[0], pParams);
 			emit_char(pParams, ')');
 			return;
+		case AST_FLAGS_GROUP:
+				emit_str(pParams, "(?");
+				emit_str(pParams, pTree->u.opr.op[0]->u.con.value.strVal);
+				emit_char(pParams, ':');
+				translate(pTree->u.opr.op[1], pParams);
+				emit_char(pParams, ')');
+				return;
 		case AST_KAPPA:
 			translate(pTree->u.opr.op[0], pParams);
 			emit_str(pParams, "\\K");
@@ -1591,7 +1647,8 @@ int main ( int argc, char * argv[] )
 	int exitCode = EXIT_SUCCESS;
 
 	lexParam.pHT_UnicodeScripts = NULL;
-	lexParam.pHT_UnicodeBlocks = NULL;	
+	lexParam.pHT_UnicodeBlocks = NULL;
+	lexParam.pHT_NamedGroups = NULL;	
 	
 	if ( argc != 2 )
 	{
@@ -1627,6 +1684,16 @@ int main ( int argc, char * argv[] )
 	{
 		lexParam.pHT_UnicodeBlocks[i] = NULL;
 	}
+	
+	lexParam.pHT_NamedGroups = (HashTable**)malloc(sizeof(HashTable*) * HT_SIZE);
+	if ( !lexParam.pHT_NamedGroups )
+	{
+		fprintf(stderr, "Impossibile creare l'hashtable per i gruppi con nome.\n");
+		exitCode = EXIT_FAILURE;
+		goto uscita;
+	}
+	for (i = 0; i < HT_SIZE; i++)
+		lexParam.pHT_NamedGroups[i] = NULL;
 		
 	ret = initUnicodeScriptsTable(lexParam.pHT_UnicodeScripts);
 	if ( ret != 1 )
@@ -1683,6 +1750,9 @@ uscita:
 		
 	if ( NULL != lexParam.pHT_UnicodeBlocks )
 		htFree(lexParam.pHT_UnicodeBlocks);
+		
+	if ( lexParam.pHT_NamedGroups )
+		htFree(lexParam.pHT_NamedGroups);
 	
 	if ( scanner )
 		yylex_destroy(scanner);

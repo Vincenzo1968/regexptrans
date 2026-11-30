@@ -172,6 +172,7 @@ yycolumn += yyleng;
 "occupare"				{return T_KW_OCCUPARE;}
 "occupa"				{return T_KW_OCCUPA;}
 "oppure"				{return T_KW_OPPURE;}
+"opzioni"				{return T_KW_OPZIONI;}
 "ottale"				{BEGIN(ottale); return T_KW_OTTALE;}
 <ottale>[ \t]+			{}
 <ottale>[0-7]{1,3}		{
@@ -196,6 +197,7 @@ yycolumn += yyleng;
 "qualsiasi"				{return T_KW_QUALSIASI;}
 "racchiude"				{return T_KW_RACCHIUDE;}
 "restituito"			{return T_KW_RESTITUITO;}
+"riferimento"			{return T_KW_RIFERIMENTO;}
 "ripetizioni"			{return T_KW_RIPETIZIONI;}
 "riservato"				{return T_KW_RISERVATO;}
 "ritorno"				{return T_KW_RITORNO;}
@@ -238,6 +240,7 @@ yycolumn += yyleng;
 "virgolette"			{return T_KW_VIRGOLETTE;}
 "visibile"				{return T_KW_VISIBILE;}
 "vuota"					{return T_KW_VUOTA;}
+"vuoto"					{return T_KW_VUOTO;}
 "zero"					{return T_KW_ZERO;}
 "assoluta"				{return T_KW_ASSOLUTA;}
 "assoluto"				{return T_KW_ASSOLUTO;}

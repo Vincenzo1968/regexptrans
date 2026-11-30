@@ -185,6 +185,12 @@ typedef enum _enumTipo1
 	AST_RANGE,
 	AST_GROUP,
 	//AST_LOOKAROUND,
+	AST_INLINE_FLAGS,
+	AST_FLAGS_GROUP,
+	AST_EMPTY,
+	AST_GROUP_NAME,
+	AST_NAMED_GROUP,
+	AST_NAMED_BACKREF,
 	AST_NONCAP_GROUP,
 	AST_ANCHOR_STR_BEGIN,
 	AST_ANCHOR_STR_END,
@@ -273,6 +279,7 @@ typedef struct _MyLexParam
 {
 	int bFirstClass;
 	int prevState;
+	HashTable **pHT_NamedGroups;
 	HashTable **pHT_UnicodeScripts;
 	HashTable **pHT_UnicodeBlocks;
 } MyLexParam;

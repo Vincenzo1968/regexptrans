@@ -1112,6 +1112,39 @@ static void printRepRange(nodeType *pTree, TranslateParams *pParams)
 	translate(pTree->u.opr.op[2], pParams);
 }
 
+static void printFlagsComment(const char *flags)
+{
+	int i = 0;
+	int neg = 0;
+	int first = 1;
+
+	fprintf(stdout, " /*(");
+	while ( flags[i] )
+	{
+		if ( flags[i] == '-' )
+		{
+			neg = 1;
+			i++;
+			continue;
+		}
+		if ( !first )
+			fprintf(stdout, ", ");
+		first = 0;
+		if ( neg )
+			fprintf(stdout, "disattiva ");
+		switch ( flags[i] )
+		{
+			case 'i': fprintf(stdout, "ignora maiuscole/minuscole"); break;
+			case 'm': fprintf(stdout, "multilinea"); break;
+			case 's': fprintf(stdout, "punto include nuova linea"); break;
+			case 'x': fprintf(stdout, "modalità estesa"); break;
+			case 'U': fprintf(stdout, "quantificatori non avidi"); break;
+		}
+		i++;
+	}
+	fprintf(stdout, ")*/");
+}
+
 void translate(nodeType *pTree, TranslateParams *pParams)
 {
     if (!pTree)
@@ -1150,6 +1183,16 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 			{
 				fprintf(stdout, "\"%s\"", s);
 			}
+		}
+		else if ( pTree->type1 == AST_NAMED_BACKREF )
+		{
+			fprintf(stdout, "riferimento a gruppo \"%s\" /*(lo stesso testo catturato dal gruppo \"%s\")*/",
+					pTree->u.con.value.strVal, pTree->u.con.value.strVal);
+		}
+		else if ( pTree->type1 == AST_INLINE_FLAGS )
+		{
+			fprintf(stdout, "opzioni \"%s\"", pTree->u.con.value.strVal);
+			printFlagsComment(pTree->u.con.value.strVal);
 		}
 		else if ( pTree->type1 == AST_ANCHOR_STR_BEGIN )
 		{
@@ -1339,7 +1382,11 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 		else if ( pTree->type1 == AST_BACKREF )
 		{
 			fprintf(stdout, "gruppo %d /*(lo stesso testo catturato dal gruppo %d)*/", pTree->u.con.value.iVal, pTree->u.con.value.iVal);
-		}		
+		}
+		else if ( pTree->type1 == AST_EMPTY )
+		{
+			fprintf(stdout, "vuoto");
+		}	
 		else if ( pTree->type1 == AST_SPECIALCHAR )
 		{
 			switch (pTree->u.con.value.cVal)
@@ -1493,7 +1540,19 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 				fprintf(stdout, "\n(\n");
 				translate(pTree->u.opr.op[0], pParams);		
 				fprintf(stdout, "\n) ");
-				return;		
+				return;	
+			case AST_NAMED_GROUP:
+				fprintf(stdout, "\ngruppo \"%s\" (\n", pTree->u.opr.op[0]->u.con.value.strVal);
+				translate(pTree->u.opr.op[1], pParams);
+				fprintf(stdout, "\n) ");
+				return;	
+			case AST_FLAGS_GROUP:
+				fprintf(stdout, "\ngruppo con opzioni \"%s\"", pTree->u.opr.op[0]->u.con.value.strVal);
+				printFlagsComment(pTree->u.opr.op[0]->u.con.value.strVal);
+				fprintf(stdout, " (\n");
+				translate(pTree->u.opr.op[1], pParams);
+				fprintf(stdout, "\n) ");
+				return;
 			case AST_KAPPA:
 				translate(pTree->u.opr.op[0], pParams);
 				fprintf(stdout, "\nma il match restituito sarà\n(\n");
@@ -1632,6 +1691,7 @@ int main ( int argc, char * argv[] )
 	
 	lexParam.pHT_UnicodeScripts = NULL;
 	lexParam.pHT_UnicodeBlocks = NULL;
+	lexParam.pHT_NamedGroups = NULL;
 	
 	if ( argc != 2 )
 	{
@@ -1672,6 +1732,16 @@ int main ( int argc, char * argv[] )
 	{
 		lexParam.pHT_UnicodeBlocks[i] = NULL;
 	}
+	
+	lexParam.pHT_NamedGroups = (HashTable**)malloc(sizeof(HashTable*) * HT_SIZE);
+	if ( !lexParam.pHT_NamedGroups )
+	{
+		fprintf(stderr, "Impossibile creare l'hashtable per i gruppi con nome.\n");
+		exitCode = EXIT_FAILURE;
+		goto uscita;
+	}
+	for (i = 0; i < HT_SIZE; i++)
+		lexParam.pHT_NamedGroups[i] = NULL;
 						
 	ret = initUnicodeScriptsTable(lexParam.pHT_UnicodeScripts);
 	if ( ret != 1 )
@@ -1731,6 +1801,9 @@ uscita:
 		
 	if ( lexParam.pHT_UnicodeBlocks )
 		htFree(lexParam.pHT_UnicodeBlocks);
+
+	if ( lexParam.pHT_NamedGroups )
+		htFree(lexParam.pHT_NamedGroups);
 		
 	if ( scanner )
 		yylex_destroy(scanner);

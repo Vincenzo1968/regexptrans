@@ -53,6 +53,17 @@
 #define YY_USER_ACTION yyget_lloc(yyscanner)->first_line = yyget_lloc(yyscanner)->last_line = yylineno; \
 yyget_lloc(yyscanner)->first_column = yycolumn; yyget_lloc(yyscanner)->last_column = yycolumn+yyleng-1; \
 yycolumn += yyleng;
+
+static char *dup_slice(const char *s, int start, int len)
+{
+	char *p = (char*)malloc((size_t)len + 1);
+	if ( p )
+	{
+		memcpy(p, s + start, (size_t)len);
+		p[len] = '\0';
+	}
+	return p;
+}
 %}
 
 %x reprange
@@ -73,6 +84,30 @@ UTF8_CH {UTF8_2}|{UTF8_3}|{UTF8_4}
 "(?<="				{return T_OPEN_POSITIVE_LOOKBEHIND;}
 "(?<!"				{return T_OPEN_NEGATIVE_LOOKBEHIND;}
 "(?:"				{return T_OPEN_NONCAP_GROUP;}
+"(?<"[A-Za-z_][A-Za-z0-9_]*">"	{
+									yylval->strValue = dup_slice(yytext, 3, yyleng - 4);
+									return T_OPEN_NAMED_GROUP;
+								}
+"(?'"[A-Za-z_][A-Za-z0-9_]*"'"	{
+									yylval->strValue = dup_slice(yytext, 3, yyleng - 4);
+									return T_OPEN_NAMED_GROUP;
+								}
+"(?P<"[A-Za-z_][A-Za-z0-9_]*">"	{
+									yylval->strValue = dup_slice(yytext, 4, yyleng - 5);
+									return T_OPEN_NAMED_GROUP;
+								}
+"(?P="[A-Za-z_][A-Za-z0-9_]*")"	{
+									yylval->strValue = dup_slice(yytext, 4, yyleng - 5);
+									return T_NAMED_BACKREF;
+								}
+"(?"([imsxU]+|"-"[imsxU]+|[imsxU]+"-"[imsxU]+)")"	{
+														yylval->strValue = dup_slice(yytext, 2, yyleng - 3);
+														return T_INLINE_FLAGS;
+													}
+"(?"([imsxU]+|"-"[imsxU]+|[imsxU]+"-"[imsxU]+)":"	{
+														yylval->strValue = dup_slice(yytext, 2, yyleng - 3);
+														return T_OPEN_FLAGS_GROUP;
+													}
 <INITIAL,class>"(?#"	{yyextra->prevState = YYSTATE; BEGIN(comment);}
 <comment>")"		{BEGIN(yyextra->prevState);}
 <comment>"]"		{
@@ -621,6 +656,22 @@ UTF8_CH {UTF8_2}|{UTF8_3}|{UTF8_4}
 						yylval->iValue = atoi(&yytext[3]);
 						return T_BACKREF;
 					}
+<INITIAL>\\k<[A-Za-z_][A-Za-z0-9_]*>	{
+											yylval->strValue = dup_slice(yytext, 3, yyleng - 4);
+											return T_NAMED_BACKREF;
+										}
+<INITIAL>\\k'[A-Za-z_][A-Za-z0-9_]*'	{
+											yylval->strValue = dup_slice(yytext, 3, yyleng - 4);
+											return T_NAMED_BACKREF;
+										}
+<INITIAL>\\k\{[A-Za-z_][A-Za-z0-9_]*\}	{
+											yylval->strValue = dup_slice(yytext, 3, yyleng - 4);
+											return T_NAMED_BACKREF;
+										}
+<INITIAL>\\g\{[A-Za-z_][A-Za-z0-9_]*\}	{
+											yylval->strValue = dup_slice(yytext, 3, yyleng - 4);
+											return T_NAMED_BACKREF;
+										}
 <class>\\[1-7][0-7]{0,2}	{
 						yylval->strValue = (char*)malloc(strlen(yytext));
 						strcpy(yylval->strValue, &yytext[1]);

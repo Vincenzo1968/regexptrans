@@ -46,6 +46,47 @@ static uint32_t utf8_to_cp(const char *s)
 	if ((u[0] & 0xF8) == 0xF0) return ((u[0] & 0x07) << 18) | ((u[1] & 0x3F) << 12) | ((u[2] & 0x3F) << 6) | (u[3] & 0x3F);
 	return u[0];
 }
+
+static int node_codepoint(const nodeType *n, uint32_t *cp)
+{
+	if ( !n || n->type != typeCon )
+		return 0;
+	switch ( n->type1 )
+	{
+		case AST_CHAR:
+			*cp = utf8_to_cp(n->u.con.value.utf8Val);
+			return 1;
+		case AST_NUL:
+			*cp = 0;
+			return 1;
+		case AST_OCTAL:
+			*cp = (uint32_t)strtoul(n->u.con.value.strVal, NULL, 8);
+			return 1;
+		case AST_HEX:
+		case AST_UNICODE:
+			*cp = (uint32_t)strtoul(n->u.con.value.strVal, NULL, 16);
+			return 1;
+		case AST_SPECIALCHAR:
+			switch ( n->u.con.value.cVal )
+			{
+				case 'a': *cp = '\a'; return 1;
+				case 'b': *cp = '\b'; return 1;
+				case 't': *cp = '\t'; return 1;
+				case 'n': *cp = '\n'; return 1;
+				case 'v': *cp = '\v'; return 1;
+				case 'f': *cp = '\f'; return 1;
+				case 'r': *cp = '\r'; return 1;
+				case 'e': *cp = 0x1B; return 1;
+				case '<': case '>': case 'B':
+					*cp = (unsigned char)n->u.con.value.cVal;
+					return 1;
+				default:
+					return 0;
+			}
+		default:
+			return 0;
+	}
+}
 %}
 
 %union {
@@ -72,10 +113,12 @@ static uint32_t utf8_to_cp(const char *s)
 %token <strValue> T_UNICODE_SCRIPT T_UNICODE_SCRIPT_NEG T_UNICODE_BLOCK T_UNICODE_BLOCK_NEG
 %token <strValue> T_OCTAL T_HEX T_UNICODE T_UNICODE_INVALID
 %token <strValue> T_POSIX_UNKNOWN T_POSIX_OUT
+%token <strValue> T_OPEN_NAMED_GROUP T_NAMED_BACKREF
+%token <strValue> T_INLINE_FLAGS T_OPEN_FLAGS_GROUP
 
-%type <nPtr> char any unicode_any unicode_prop unicode_prop_neg backref nul octal hex unicode
-%type <nPtr> goal re union simple_re concatenation basic_re star plus question reprange
-%type <nPtr> anchor lookaround group elementary_re set positive_set negative_set set_items set_item range
+%type <nPtr> char any unicode_any unicode_prop unicode_prop_neg backref nul octal hex unicode inline_flags
+%type <nPtr> goal re branch simple_re concatenation basic_re star plus question reprange
+%type <nPtr> anchor lookaround group elementary_re set positive_set negative_set set_items set_item range_endpoint range
 
 %lex-param {void * scanner}
 %parse-param {void * scanner}
@@ -89,18 +132,24 @@ goal:			re { *pTree = $1; $$ = NULL; }
 				;
 
 re:
-				union {$$ = $1;}
-				| simple_re {$$ = $1;}	
+				branch { $$ = $1; }
+				| re T_OR branch
+				{
+					$$ = opr(AST_OR, 2, $1, $3);
+				}
+				;
+
+branch:
+				/* vuoto */
+				{
+					Valore val;
+					val.iVal = 0;
+					$$ = con(AST_EMPTY, val);
+				}
+				| simple_re { $$ = $1; }
 				| simple_re T_KAPPA simple_re
 				{
 					$$ = opr(AST_KAPPA, 2, $1, $3);
-				}				
-				;
-				
-union:
-				re T_OR simple_re
-				{
-					$$ = opr(AST_OR, 2, $1, $3);
 				}
 				;
 				
@@ -124,8 +173,18 @@ basic_re:
 				| elementary_re {$$ = $1;}
 				| anchor {$$ = $1;}
 				| lookaround {$$ = $1;}
+				| inline_flags {$$ = $1;}
 				;
-				
+
+inline_flags:
+				T_INLINE_FLAGS
+				{
+					Valore val;
+					val.strVal = $1;
+					$$ = con(AST_INLINE_FLAGS, val);
+				}
+				;
+
 anchor:
 				T_BOL
 				{
@@ -374,6 +433,30 @@ group:
 				{
 					$$ = opr(AST_NONCAP_GROUP, 1, $2);
 				}
+				| T_OPEN_NAMED_GROUP
+				{
+					HashTable *pDati = NULL;
+					HashTable **ht = yyget_extra(scanner)->pHT_NamedGroups;
+					(*countGroups)++;
+					if ( ht && htFind(ht, $1, &pDati) == -1 )
+						htInsert(ht, $1, "", "");
+				}
+				re T_RPAREN
+				{
+					Valore val;
+					nodeType *pName;
+					val.strVal = $1;
+					pName = con(AST_GROUP_NAME, val);
+					$$ = opr(AST_NAMED_GROUP, 2, pName, $3);
+				}
+				| T_OPEN_FLAGS_GROUP re T_RPAREN
+				{
+					Valore val;
+					nodeType *pFlags;
+					val.strVal = $1;
+					pFlags = con(AST_INLINE_FLAGS, val);
+					$$ = opr(AST_FLAGS_GROUP, 2, pFlags, $2);
+				}
 				;
 				
 any:
@@ -483,6 +566,23 @@ backref:
 						YYABORT;
 					}
 					$$ = con(AST_BACKREF, val);
+				}
+				| T_NAMED_BACKREF
+				{
+					Valore val;
+					HashTable *pDati = NULL;
+					HashTable **ht = yyget_extra(scanner)->pHT_NamedGroups;
+					if ( !ht || htFind(ht, $1, &pDati) == -1 )
+					{
+						char szError[1024];
+						snprintf(szError, sizeof(szError), "backreference: riferimento a gruppo '%s' non valido.\n", $1);
+						yyerror(&@1, scanner, pTree, szInput, countGroups, szError);
+						free($1);
+						$$ = NULL;
+						YYABORT;
+					}
+					val.strVal = $1;
+					$$ = con(AST_NAMED_BACKREF, val);
 				}				
 				;
 								
@@ -678,28 +778,36 @@ set_items:
 				| set_items set_item { $$ = opr(AST_SET_ITEMS, 2, $1, $2); }
 				;
 				
-set_item:
-				range {$$ = $1;}
-				| char {$$ = $1;}
-				| any {$$ = $1;}
-				| unicode_any {$$ = $1;}
-				| unicode_prop {$$ = $1;}
-				| unicode_prop_neg {$$ = $1;}
+range_endpoint:
+				char {$$ = $1;}
 				| octal {$$ = $1;}
 				| hex {$$ = $1;}
 				| unicode {$$ = $1;}
 				| nul {$$ = $1;}
 				;
-				
+
+set_item:
+				range {$$ = $1;}
+				| range_endpoint {$$ = $1;}
+				| any {$$ = $1;}
+				| unicode_any {$$ = $1;}
+				| unicode_prop {$$ = $1;}
+				| unicode_prop_neg {$$ = $1;}
+				;
+
 range:
-				char T_RANGE char
+				range_endpoint T_RANGE range_endpoint
 				{
-					if ( $1->type1 == AST_CHAR && $3->type1 == AST_CHAR
-						 && utf8_to_cp($1->u.con.value.utf8Val) > utf8_to_cp($3->u.con.value.utf8Val) )
+					uint32_t cp1 = 0, cp2 = 0;
+					if ( node_codepoint($1, &cp1) && node_codepoint($3, &cp2) && cp1 > cp2 )
 					{
 						char szError[1024];
-						snprintf(szError, sizeof(szError), "range invertito: '%s' > '%s'.\n",
-								$1->u.con.value.utf8Val, $3->u.con.value.utf8Val);
+						if ( $1->type1 == AST_CHAR && $3->type1 == AST_CHAR )
+							snprintf(szError, sizeof(szError), "range invertito: '%s' > '%s'.\n",
+									$1->u.con.value.utf8Val, $3->u.con.value.utf8Val);
+						else
+							snprintf(szError, sizeof(szError), "range invertito: U+%04X > U+%04X.\n",
+									cp1, cp2);
 						yyerror(&@2, scanner, pTree, szInput, countGroups, szError);
 						freeNode($1);
 						freeNode($3);
@@ -711,11 +819,11 @@ range:
 				{
 					$$ = opr(AST_RANGE, 2, $1, $3);
 				}
-				| unicode_prop T_RANGE char
+				| unicode_prop T_RANGE range_endpoint
 				{
 					$$ = opr(AST_RANGE, 2, $1, $3);
-				}				
-				| char T_RANGE unicode_prop
+				}
+				| range_endpoint T_RANGE unicode_prop
 				{
 					$$ = opr(AST_RANGE, 2, $1, $3);
 				}
@@ -723,14 +831,14 @@ range:
 				{
 					$$ = opr(AST_RANGE, 2, $1, $3);
 				}
-				| unicode_prop_neg T_RANGE char
+				| unicode_prop_neg T_RANGE range_endpoint
 				{
 					$$ = opr(AST_RANGE, 2, $1, $3);
-				}				
-				| char T_RANGE unicode_prop_neg
+				}
+				| range_endpoint T_RANGE unicode_prop_neg
 				{
 					$$ = opr(AST_RANGE, 2, $1, $3);
-				}											
+				}
 				;
 				
 %%
