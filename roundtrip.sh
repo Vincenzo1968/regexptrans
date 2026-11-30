@@ -19,6 +19,14 @@ regexes=(
   '\p{L}' '\P{Nd}' '[\p{Lm}\p{Z}]' '\p{Zs}\p{Me}'
   '\p{Hebrew}\p{Hiragana}' '\p{Inherited}' '\p{InGujarati}' '[\p{InCyrillic}]'
   '\ba\B' '\<a\>' 'a*+b'
+  '((a)\2)'
+  '(?:ab)+c' '(?:a)(b)\1'
+  '(?=a)b' '(?!a)b' '(?<=a)b' '(?<!a)b' 'a(?=b)'
+  'a*?' 'a+?' 'a??' 'a{2,3}?' 'a{2,}?' 'a*+'
+  '\012' '[\012]'
+  '\Aabc\z' '\A^a$\z'
+  '(a)\g{1}0'
+  'à' 'à+' '[àè]' '[à-è]' 'perché'
 )
 
 for r in "${regexes[@]}"; do
@@ -44,4 +52,10 @@ for r in "${regexes[@]}"; do
   echo "(exit $?)"
 
   echo
+  
+echo "============================================================"
+echo 'TEST ITTORE: (a) seguito da gruppo 1 seguito da "0"'
+printf '(\n"a"\n)\nseguito da gruppo 1\nseguito da "0"\n' | ittore /dev/stdin
+echo "(exit $?)"
+
 done

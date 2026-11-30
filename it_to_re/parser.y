@@ -40,6 +40,7 @@ void yyerror(YYLTYPE *locp, void *scanner, nodeType **pTree, char const *szInput
 %union {
 	char *strValue;
 	char cValue;
+	char utf8Value[5];
     int iValue;
     nodeType *nPtr;
 };
@@ -62,11 +63,12 @@ void yyerror(YYLTYPE *locp, void *scanner, nodeType **pTree, char const *szInput
 %token T_KW_INVISIBILI T_KW_CODE T_KW_POINT T_KW_UTILIZZATI T_KW_LATIN1 T_KW_INDICATORE T_KW_FORMATTAZIONE T_KW_RISERVATO T_KW_USO T_KW_PRIVATO
 %token T_KW_PER T_KW_SURROGATI T_KW_CODIFICA T_KW_UTF16 T_KW_CUI T_KW_E_VERBO T_KW_STATO T_KW_ASSEGNATO T_KW_NESSUN T_KW_BLOCCO T_KW_ALLA T_KW_APPARTENGA
 %token T_KW_VUOTA T_KW_DELLA T_KW_FINE
+%token T_KW_ASSOLUTO T_KW_ASSOLUTA T_KW_CATTURANTE T_KW_STRINGA;
 
 %token T_LPAREN T_RPAREN T_BEGIN_NEG_SET T_BEGIN_POS_SET T_END_SET T_COMMA T_COLON T_DIV
-%token <cValue> T_CHAR
+%token <utf8Value> T_CHAR
 %token <iValue> T_INTEGER
-%token <strValue> T_STRING T_HEX T_UNICODE_SCRIPT T_UNICODE_BLOCK
+%token <strValue> T_STRING T_OCTAL_STR T_HEX T_UNICODE_SCRIPT T_UNICODE_BLOCK
 
 /*
 %token T_OPEN_POSITIVE_LOOKAHEAD T_OPEN_NEGATIVE_LOOKAHEAD T_OPEN_POSITIVE_LOOKBEHIND T_OPEN_NEGATIVE_LOOKBEHIND
@@ -130,7 +132,6 @@ union:
 simple_re:
 				concatenation {$$ = $1;}
 				| basic_re {$$ = $1;}
-				| simple_re lookaround {$$ = opr(AST_LOOKAROUND, 2, $1, $2);}
 				;
 
 concatenation:
@@ -150,6 +151,7 @@ basic_re:		elementary_re {$$ = $1;}
 				| question {$$ = $1;}
 				| reprange {$$ = $1;}
 				| anchor {$$ = $1;}
+				| lookaround {$$ = $1;}
 				;
 				
 anchor:
@@ -164,6 +166,24 @@ anchor:
 					Valore val;
 					val.cVal = '$';
 					$$ = con(AST_ANCHOR_END, val);
+				}
+				| T_KW_INIZIO T_KW_ASSOLUTO T_KW_DELLA T_KW_STRINGA
+				{
+					Valore val;
+					val.cVal = 'A';
+					$$ = con(AST_ANCHOR_STR_BEGIN, val);
+				}
+				| T_KW_FINE T_KW_ASSOLUTA T_KW_DELLA T_KW_STRINGA
+				{
+					Valore val;
+					val.cVal = 'z';
+					$$ = con(AST_ANCHOR_STR_END, val);
+				}
+				| T_KW_FINE T_KW_DELLA T_KW_STRINGA
+				{
+					Valore val;
+					val.cVal = 'Z';
+					$$ = con(AST_ANCHOR_STR_END_NL, val);
 				}
 				;
 				
@@ -234,138 +254,94 @@ reprange:
 				T_INTEGER T_KW_A T_INTEGER T_KW_RIPETIZIONI T_KW_DI elementary_re
 				{
 					Valore val1, val2;
-					
-					nodeType *p1;
-					nodeType *p2;
-					
+					nodeType *p1, *p2;
 					val1.iVal = $1;
 					val2.iVal = $3;
-					
 					p1 = con(AST_INTEGER, val1);
 					p2 = con(AST_INTEGER, val2);
-				
 					$$ = opr(AST_REPRANGE, 3, p1, p2, $6);
-				}				
-				| T_INTEGER T_KW_A T_INTEGER T_KW_RIPETIZIONI T_KW_DI elementary_re T_KW_RILUTTANTE basic_re
+				}
+				| T_INTEGER T_KW_A T_INTEGER T_KW_RIPETIZIONI T_KW_DI elementary_re T_KW_RILUTTANTE
 				{
 					Valore val1, val2;
-					
-					nodeType *p1;
-					nodeType *p2;
-					
+					nodeType *p1, *p2;
 					val1.iVal = $1;
 					val2.iVal = $3;
-					
 					p1 = con(AST_INTEGER, val1);
 					p2 = con(AST_INTEGER, val2);
-				
-					$$ = opr(AST_LAZY_REPRANGE, 4, p1, p2, $6, $8);
-				}	
-				| T_INTEGER T_KW_A T_INTEGER T_KW_RIPETIZIONI T_KW_DI elementary_re T_KW_POSSESSIVO basic_re
+					$$ = opr(AST_LAZY_REPRANGE, 3, p1, p2, $6);
+				}
+				| T_INTEGER T_KW_A T_INTEGER T_KW_RIPETIZIONI T_KW_DI elementary_re T_KW_POSSESSIVO
 				{
 					Valore val1, val2;
-					
-					nodeType *p1;
-					nodeType *p2;
-					
+					nodeType *p1, *p2;
 					val1.iVal = $1;
 					val2.iVal = $3;
-					
 					p1 = con(AST_INTEGER, val1);
 					p2 = con(AST_INTEGER, val2);
-				
-					$$ = opr(AST_POSSESSIVE_REPRANGE, 4, p1, p2, $6, $8);
-				}					
+					$$ = opr(AST_POSSESSIVE_REPRANGE, 3, p1, p2, $6);
+				}
 				| T_INTEGER T_KW_RIPETIZIONI T_KW_DI elementary_re
 				{
 					Valore val1, val2;
-					
-					nodeType *p1;
-					nodeType *p2;
-					
+					nodeType *p1, *p2;
 					val1.iVal = $1;
 					val2.iVal = $1;
-					
 					p1 = con(AST_INTEGER, val1);
 					p2 = con(AST_INTEGER, val2);
-				
 					$$ = opr(AST_REPRANGE, 3, p1, p2, $4);
-				}	
-				| T_INTEGER T_KW_RIPETIZIONI T_KW_DI elementary_re T_KW_RILUTTANTE basic_re
-				{
-					Valore val1, val2;
-					
-					nodeType *p1;
-					nodeType *p2;
-					
-					val1.iVal = $1;
-					val2.iVal = $1;
-					
-					p1 = con(AST_INTEGER, val1);
-					p2 = con(AST_INTEGER, val2);
-				
-					$$ = opr(AST_LAZY_REPRANGE, 4, p1, p2, $4, $6);
 				}
-				| T_INTEGER T_KW_RIPETIZIONI T_KW_DI elementary_re T_KW_POSSESSIVO basic_re
+				| T_INTEGER T_KW_RIPETIZIONI T_KW_DI elementary_re T_KW_RILUTTANTE
 				{
 					Valore val1, val2;
-					
-					nodeType *p1;
-					nodeType *p2;
-					
+					nodeType *p1, *p2;
 					val1.iVal = $1;
 					val2.iVal = $1;
-					
 					p1 = con(AST_INTEGER, val1);
 					p2 = con(AST_INTEGER, val2);
-				
-					$$ = opr(AST_POSSESSIVE_REPRANGE, 4, p1, p2, $4, $6);
-				}				
+					$$ = opr(AST_LAZY_REPRANGE, 3, p1, p2, $4);
+				}
+				| T_INTEGER T_KW_RIPETIZIONI T_KW_DI elementary_re T_KW_POSSESSIVO
+				{
+					Valore val1, val2;
+					nodeType *p1, *p2;
+					val1.iVal = $1;
+					val2.iVal = $1;
+					p1 = con(AST_INTEGER, val1);
+					p2 = con(AST_INTEGER, val2);
+					$$ = opr(AST_POSSESSIVE_REPRANGE, 3, p1, p2, $4);
+				}
 				| T_KW_ALMENO T_INTEGER T_KW_RIPETIZIONI T_KW_DI elementary_re
 				{
 					Valore val1, val2;
-					
-					nodeType *p1;
-					nodeType *p2;
-					
+					nodeType *p1, *p2;
 					val1.iVal = $2;
 					val2.iVal = -1;	/* senza limite */
-					
 					p1 = con(AST_INTEGER, val1);
 					p2 = con(AST_INTEGER, val2);
-				
 					$$ = opr(AST_REPRANGE, 3, p1, p2, $5);
 				}
-				| T_KW_ALMENO T_INTEGER T_KW_RIPETIZIONI T_KW_DI elementary_re T_KW_RILUTTANTE basic_re
+				| T_KW_ALMENO T_INTEGER T_KW_RIPETIZIONI T_KW_DI elementary_re T_KW_RILUTTANTE
 				{
 					Valore val1, val2;
-					
-					nodeType *p1;
-					nodeType *p2;
-					
+					nodeType *p1, *p2;
 					val1.iVal = $2;
 					val2.iVal = -1;	/* senza limite */
-					
 					p1 = con(AST_INTEGER, val1);
 					p2 = con(AST_INTEGER, val2);
-				
-					$$ = opr(AST_LAZY_REPRANGE, 4, p1, p2, $5, $7);
+					$$ = opr(AST_LAZY_REPRANGE, 3, p1, p2, $5);
 				}
-				| T_KW_ALMENO T_INTEGER T_KW_RIPETIZIONI T_KW_DI elementary_re T_KW_POSSESSIVO basic_re
+				| T_KW_ALMENO T_INTEGER T_KW_RIPETIZIONI T_KW_DI elementary_re T_KW_POSSESSIVO
 				{
 					Valore val1, val2;
-					
-					nodeType *p1;
-					nodeType *p2;
-					
+					nodeType *p1, *p2;
 					val1.iVal = $2;
 					val2.iVal = -1;	/* senza limite */
-					
 					p1 = con(AST_INTEGER, val1);
 					p2 = con(AST_INTEGER, val2);
-				
-					$$ = opr(AST_POSSESSIVE_REPRANGE, 4, p1, p2, $5, $7);
-				}				
+					$$ = opr(AST_POSSESSIVE_REPRANGE, 3, p1, p2, $5);
+				}
+				;				
 					
 elementary_re:
 				group {$$ = $1;}
@@ -384,10 +360,13 @@ elementary_re:
 				;
 
 group:
-				T_LPAREN re T_RPAREN
+				T_LPAREN { (*countGroups)++; } re T_RPAREN
 				{
-					$$ = opr(AST_GROUP, 1, $2);
-					(*countGroups)++;
+					$$ = opr(AST_GROUP, 1, $3);
+				}
+				| T_KW_GRUPPO T_KW_NON T_KW_CATTURANTE T_LPAREN re T_RPAREN
+				{
+					$$ = opr(AST_NONCAP_GROUP, 1, $5);
 				}
 				;
 												
@@ -947,11 +926,11 @@ backref:
 				;
 
 char:
-				T_CHAR 
+				T_CHAR
 				{
 					Valore val;
-					val.cVal = $1;
-					$$ = con(AST_CHAR, val);					
+					memcpy(val.utf8Val, $1, sizeof(val.utf8Val));
+					$$ = con(AST_CHAR, val);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_DI T_KW_TABULAZIONE
 				{
@@ -1268,19 +1247,18 @@ nul:
 				;
 
 octal:
-				T_KW_UN T_KW_CARATTERE T_KW_CORRISPONDENTE T_KW_AL T_KW_CODICE T_KW_OTTALE T_INTEGER
+				T_KW_UN T_KW_CARATTERE T_KW_CORRISPONDENTE T_KW_AL T_KW_CODICE T_KW_OTTALE T_OCTAL_STR
 				{
 					Valore val;
-					
-					if ( $7 > 377 )
+					if ( strtol($7, NULL, 8) > 0377 )
 					{
 						char szError[1024];
-						sprintf(szError, "codice ottale non valido '%d'.\n", $7);
+						sprintf(szError, "codice ottale non valido '%s'.\n", $7);
 						yyerror(&@7, scanner, pTree, szInput, countGroups, szError);
+						free($7);
 						return 1;
-					}					
-										
-					val.iVal = $7;
+					}
+					val.strVal = $7;
 					$$ = con(AST_OCTAL, val);
 				}
 				;
@@ -1356,6 +1334,7 @@ set_item:
 				| hex {$$ = $1;}
 				| nul {$$ = $1;}
 				| unicode_prop {$$ = $1;}
+				| octal {$$ = $1;}
 				/*
 				| unicode_prop_neg {$$ = $1;}
 				*/

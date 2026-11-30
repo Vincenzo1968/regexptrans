@@ -28,6 +28,7 @@
 %{
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdint.h>
 #include <stdarg.h>
 #include "ast.h"
 #include "parser.h"
@@ -35,13 +36,24 @@
 
 int yylex(YYSTYPE * yylval_param, YYLTYPE * yylloc_param, yyscan_t yyscanner);
 void yyerror(YYLTYPE *locp, void *scanner, nodeType **pTree, char const *szInput, int *countGroups, char const *msg);
+
+static uint32_t utf8_to_cp(const char *s)
+{
+	const unsigned char *u = (const unsigned char *)s;
+	if (u[0] < 0x80) return u[0];
+	if ((u[0] & 0xE0) == 0xC0) return ((u[0] & 0x1F) << 6) | (u[1] & 0x3F);
+	if ((u[0] & 0xF0) == 0xE0) return ((u[0] & 0x0F) << 12) | ((u[1] & 0x3F) << 6) | (u[2] & 0x3F);
+	if ((u[0] & 0xF8) == 0xF0) return ((u[0] & 0x07) << 18) | ((u[1] & 0x3F) << 12) | ((u[2] & 0x3F) << 6) | (u[3] & 0x3F);
+	return u[0];
+}
 %}
 
 %union {
 	char *strValue;
 	char cValue;
-    int iValue;
-    nodeType *nPtr;
+	char utf8Value[5];
+	int iValue;
+	nodeType *nPtr;
 };
 
 
@@ -49,9 +61,11 @@ void yyerror(YYLTYPE *locp, void *scanner, nodeType **pTree, char const *szInput
 %token T_OPEN_POSITIVE_LOOKAHEAD T_OPEN_NEGATIVE_LOOKAHEAD T_OPEN_POSITIVE_LOOKBEHIND T_OPEN_NEGATIVE_LOOKBEHIND
 %token T_KAPPA T_UNICODE_START T_UNICODE_START_NEG
 %token T_BOL T_EOL
+%token T_OPEN_NONCAP_GROUP T_BOS T_EOS T_EOS_NL
+%token <utf8Value> T_CHAR
+%token <cValue> T_SPECIAL T_NUL
 %token <cValue> T_POSIX_ALNUM T_POSIX_ALPHA T_POSIX_ASCII T_POSIX_BLANK T_POSIX_CNTRL T_POSIX_DIGIT T_POSIX_GRAPH
 %token <cValue> T_POSIX_LOWER T_POSIX_PRINT T_POSIX_PUNCT T_POSIX_SPACE T_POSIX_UPPER T_POSIX_WORD T_POSIX_XDIGIT
-%token <cValue> T_CHAR T_SPECIAL T_NUL
 %token <iValue> T_INTEGER T_BACKREF T_UNICODE_PROP_ID
 %token <strValue> T_UNICODE_SCRIPT T_UNICODE_SCRIPT_NEG T_UNICODE_BLOCK T_UNICODE_BLOCK_NEG
 %token <strValue> T_OCTAL T_HEX T_UNICODE T_UNICODE_INVALID
@@ -91,7 +105,6 @@ union:
 simple_re:
 				concatenation {$$ = $1;}
 				| basic_re {$$ = $1;}
-				| simple_re lookaround {$$ = opr(AST_LOOKAROUND, 2, $1, $2);}
 				;
 
 concatenation:
@@ -108,6 +121,7 @@ basic_re:
 				| reprange {$$ = $1;}
 				| elementary_re {$$ = $1;}
 				| anchor {$$ = $1;}
+				| lookaround {$$ = $1;}
 				;
 				
 anchor:
@@ -122,6 +136,24 @@ anchor:
 					Valore val;
 					val.cVal = '$';
 					$$ = con(AST_ANCHOR_END, val);
+				}
+				| T_BOS
+				{
+					Valore val;
+					val.cVal = 'A';
+					$$ = con(AST_ANCHOR_STR_BEGIN, val);
+				}
+				| T_EOS
+				{
+					Valore val;
+					val.cVal = 'z';
+					$$ = con(AST_ANCHOR_STR_END, val);
+				}
+				| T_EOS_NL
+				{
+					Valore val;
+					val.cVal = 'Z';
+					$$ = con(AST_ANCHOR_STR_END_NL, val);
 				}
 				;
 				
@@ -145,57 +177,36 @@ lookaround:		T_OPEN_POSITIVE_LOOKAHEAD re T_RPAREN
 								
 star:
 				elementary_re T_STAR
-				{
-					$$ = opr(AST_STAR, 1, $1);
-				}
-				| elementary_re T_STAR T_QUESTION basic_re
-				{
-					$$ = opr(AST_LAZY_STAR, 2, $1, $4);
-				}				
-				| elementary_re T_STAR T_PLUS basic_re
-				{
-					$$ = opr(AST_POSSESSIVE_STAR, 2, $1, $4);
-				}								
+				{ $$ = opr(AST_STAR, 1, $1); }
+				| elementary_re T_STAR T_QUESTION
+				{ $$ = opr(AST_LAZY_STAR, 1, $1); }
+				| elementary_re T_STAR T_PLUS
+				{ $$ = opr(AST_POSSESSIVE_STAR, 1, $1); }
 				;
 								
 plus:
 				elementary_re T_PLUS
-				{
-					$$ = opr(AST_PLUS, 1, $1);
-				}
-				| elementary_re T_PLUS T_QUESTION basic_re
-				{
-					$$ = opr(AST_LAZY_PLUS, 2, $1, $4);
-				}				
-				| elementary_re T_PLUS T_PLUS basic_re
-				{
-					$$ = opr(AST_POSSESSIVE_PLUS, 2, $1, $4);
-				}								
+				{ $$ = opr(AST_PLUS, 1, $1); }
+				| elementary_re T_PLUS T_QUESTION
+				{ $$ = opr(AST_LAZY_PLUS, 1, $1); }
+				| elementary_re T_PLUS T_PLUS
+				{ $$ = opr(AST_POSSESSIVE_PLUS, 1, $1); }
 				;
-				
+
 question:
 				elementary_re T_QUESTION
-				{
-					$$ = opr(AST_QUESTION, 1, $1);
-				}
-				| elementary_re T_QUESTION T_QUESTION basic_re
-				{
-					$$ = opr(AST_LAZY_QUESTION, 2, $1, $4);
-				}
-				| elementary_re T_QUESTION T_PLUS basic_re
-				{
-					$$ = opr(AST_POSSESSIVE_QUESTION, 2, $1, $4);
-				}								
+				{ $$ = opr(AST_QUESTION, 1, $1); }
+				| elementary_re T_QUESTION T_QUESTION
+				{ $$ = opr(AST_LAZY_QUESTION, 1, $1); }
+				| elementary_re T_QUESTION T_PLUS
+				{ $$ = opr(AST_POSSESSIVE_QUESTION, 1, $1); }
 				;
 				
 reprange:
 				elementary_re T_LBRACE T_INTEGER T_COMMA T_INTEGER T_RBRACE
 				{
 					Valore val1, val2;
-					
-					nodeType *p1;
-					nodeType *p2;
-					
+					nodeType *p1, *p2;
 					if ( $3 > $5 )
 					{
 						char szError[1024];
@@ -203,22 +214,16 @@ reprange:
 						yyerror(&@5, scanner, pTree, szInput, countGroups, szError);
 						return 1;
 					}
-
 					val1.iVal = $3;
 					val2.iVal = $5;
-					
 					p1 = con(AST_INTEGER, val1);
 					p2 = con(AST_INTEGER, val2);
-				
 					$$ = opr(AST_REPRANGE, 3, p1, p2, $1);
-				}				
-				| elementary_re T_LBRACE T_INTEGER T_COMMA T_INTEGER T_RBRACE T_QUESTION basic_re
+				}
+				| elementary_re T_LBRACE T_INTEGER T_COMMA T_INTEGER T_RBRACE T_QUESTION
 				{
 					Valore val1, val2;
-					
-					nodeType *p1;
-					nodeType *p2;
-					
+					nodeType *p1, *p2;
 					if ( $3 > $5 )
 					{
 						char szError[1024];
@@ -226,22 +231,16 @@ reprange:
 						yyerror(&@5, scanner, pTree, szInput, countGroups, szError);
 						return 1;
 					}
-
 					val1.iVal = $3;
 					val2.iVal = $5;
-					
 					p1 = con(AST_INTEGER, val1);
 					p2 = con(AST_INTEGER, val2);
-				
-					$$ = opr(AST_LAZY_REPRANGE, 4, p1, p2, $1, $8);
-				}	
-				| elementary_re T_LBRACE T_INTEGER T_COMMA T_INTEGER T_RBRACE T_PLUS basic_re
+					$$ = opr(AST_LAZY_REPRANGE, 3, p1, p2, $1);
+				}
+				| elementary_re T_LBRACE T_INTEGER T_COMMA T_INTEGER T_RBRACE T_PLUS
 				{
 					Valore val1, val2;
-					
-					nodeType *p1;
-					nodeType *p2;
-					
+					nodeType *p1, *p2;
 					if ( $3 > $5 )
 					{
 						char szError[1024];
@@ -249,150 +248,102 @@ reprange:
 						yyerror(&@5, scanner, pTree, szInput, countGroups, szError);
 						return 1;
 					}
-
 					val1.iVal = $3;
 					val2.iVal = $5;
-					
 					p1 = con(AST_INTEGER, val1);
 					p2 = con(AST_INTEGER, val2);
-				
-					$$ = opr(AST_POSSESSIVE_REPRANGE, 4, p1, p2, $1, $8);
-				}											
+					$$ = opr(AST_POSSESSIVE_REPRANGE, 3, p1, p2, $1);
+				}
 				| elementary_re T_LBRACE T_INTEGER T_RBRACE
 				{
 					Valore val1, val2;
-					
-					nodeType *p1;
-					nodeType *p2;
-					
+					nodeType *p1, *p2;
 					val1.iVal = $3;
 					val2.iVal = $3;
-					
 					p1 = con(AST_INTEGER, val1);
 					p2 = con(AST_INTEGER, val2);
-				
 					$$ = opr(AST_REPRANGE, 3, p1, p2, $1);
-				}								
-				| elementary_re T_LBRACE T_INTEGER T_RBRACE T_QUESTION basic_re
-				{
-					Valore val1, val2;
-					
-					nodeType *p1;
-					nodeType *p2;
-					
-					val1.iVal = $3;
-					val2.iVal = $3;
-					
-					p1 = con(AST_INTEGER, val1);
-					p2 = con(AST_INTEGER, val2);
-				
-					$$ = opr(AST_LAZY_REPRANGE, 4, p1, p2, $1, $6);
 				}
-				| elementary_re T_LBRACE T_INTEGER T_RBRACE T_PLUS basic_re
+				| elementary_re T_LBRACE T_INTEGER T_RBRACE T_QUESTION
 				{
 					Valore val1, val2;
-					
-					nodeType *p1;
-					nodeType *p2;
-					
+					nodeType *p1, *p2;
 					val1.iVal = $3;
 					val2.iVal = $3;
-					
 					p1 = con(AST_INTEGER, val1);
 					p2 = con(AST_INTEGER, val2);
-				
-					$$ = opr(AST_POSSESSIVE_REPRANGE, 4, p1, p2, $1, $6);
-				}												
+					$$ = opr(AST_LAZY_REPRANGE, 3, p1, p2, $1);
+				}
+				| elementary_re T_LBRACE T_INTEGER T_RBRACE T_PLUS
+				{
+					Valore val1, val2;
+					nodeType *p1, *p2;
+					val1.iVal = $3;
+					val2.iVal = $3;
+					p1 = con(AST_INTEGER, val1);
+					p2 = con(AST_INTEGER, val2);
+					$$ = opr(AST_POSSESSIVE_REPRANGE, 3, p1, p2, $1);
+				}
 				| elementary_re T_LBRACE T_COMMA T_INTEGER T_RBRACE
 				{
 					Valore val1, val2;
-					
-					nodeType *p1;
-					nodeType *p2;
-					
+					nodeType *p1, *p2;
 					val1.iVal = 0;
 					val2.iVal = $4;
-					
 					p1 = con(AST_INTEGER, val1);
 					p2 = con(AST_INTEGER, val2);
-				
 					$$ = opr(AST_REPRANGE, 3, p1, p2, $1);
-				}				
-				| elementary_re T_LBRACE T_COMMA T_INTEGER T_RBRACE T_QUESTION basic_re
-				{
-					Valore val1, val2;
-					
-					nodeType *p1;
-					nodeType *p2;
-					
-					val1.iVal = 0;
-					val2.iVal = $4;
-					
-					p1 = con(AST_INTEGER, val1);
-					p2 = con(AST_INTEGER, val2);
-				
-					$$ = opr(AST_LAZY_REPRANGE, 4, p1, p2, $1, $7);
 				}
-				| elementary_re T_LBRACE T_COMMA T_INTEGER T_RBRACE T_PLUS basic_re
+				| elementary_re T_LBRACE T_COMMA T_INTEGER T_RBRACE T_QUESTION
 				{
 					Valore val1, val2;
-					
-					nodeType *p1;
-					nodeType *p2;
-					
+					nodeType *p1, *p2;
 					val1.iVal = 0;
 					val2.iVal = $4;
-					
 					p1 = con(AST_INTEGER, val1);
 					p2 = con(AST_INTEGER, val2);
-				
-					$$ = opr(AST_POSSESSIVE_REPRANGE, 4, p1, p2, $1, $7);
-				}								
+					$$ = opr(AST_LAZY_REPRANGE, 3, p1, p2, $1);
+				}
+				| elementary_re T_LBRACE T_COMMA T_INTEGER T_RBRACE T_PLUS
+				{
+					Valore val1, val2;
+					nodeType *p1, *p2;
+					val1.iVal = 0;
+					val2.iVal = $4;
+					p1 = con(AST_INTEGER, val1);
+					p2 = con(AST_INTEGER, val2);
+					$$ = opr(AST_POSSESSIVE_REPRANGE, 3, p1, p2, $1);
+				}
 				| elementary_re T_LBRACE T_INTEGER T_COMMA T_RBRACE
 				{
 					Valore val1, val2;
-					
-					nodeType *p1;
-					nodeType *p2;
-					
+					nodeType *p1, *p2;
 					val1.iVal = $3;
 					val2.iVal = -1;	/* senza limite */
-					
 					p1 = con(AST_INTEGER, val1);
 					p2 = con(AST_INTEGER, val2);
-				
 					$$ = opr(AST_REPRANGE, 3, p1, p2, $1);
-				}											
-				| elementary_re T_LBRACE T_INTEGER T_COMMA T_RBRACE T_QUESTION basic_re
-				{
-					Valore val1, val2;
-					
-					nodeType *p1;
-					nodeType *p2;
-					
-					val1.iVal = $3;
-					val2.iVal = -1;	/* senza limite */
-					
-					p1 = con(AST_INTEGER, val1);
-					p2 = con(AST_INTEGER, val2);
-				
-					$$ = opr(AST_LAZY_REPRANGE, 4, p1, p2, $1, $7);
 				}
-				| elementary_re T_LBRACE T_INTEGER T_COMMA T_RBRACE T_PLUS basic_re
+				| elementary_re T_LBRACE T_INTEGER T_COMMA T_RBRACE T_QUESTION
 				{
 					Valore val1, val2;
-					
-					nodeType *p1;
-					nodeType *p2;
-					
+					nodeType *p1, *p2;
 					val1.iVal = $3;
 					val2.iVal = -1;	/* senza limite */
-					
 					p1 = con(AST_INTEGER, val1);
 					p2 = con(AST_INTEGER, val2);
-				
-					$$ = opr(AST_POSSESSIVE_REPRANGE, 4, p1, p2, $1, $7);
-				}															
+					$$ = opr(AST_LAZY_REPRANGE, 3, p1, p2, $1);
+				}
+				| elementary_re T_LBRACE T_INTEGER T_COMMA T_RBRACE T_PLUS
+				{
+					Valore val1, val2;
+					nodeType *p1, *p2;
+					val1.iVal = $3;
+					val2.iVal = -1;	/* senza limite */
+					p1 = con(AST_INTEGER, val1);
+					p2 = con(AST_INTEGER, val2);
+					$$ = opr(AST_POSSESSIVE_REPRANGE, 3, p1, p2, $1);
+				}
 				;				
 					
 elementary_re:
@@ -410,10 +361,13 @@ elementary_re:
 				| set {$$ = $1;}
 
 group:
-				T_LPAREN re T_RPAREN
+				T_LPAREN { (*countGroups)++; } re T_RPAREN
 				{
-					$$ = opr(AST_GROUP, 1, $2);
-					(*countGroups)++;
+					$$ = opr(AST_GROUP, 1, $3);
+				}
+				| T_OPEN_NONCAP_GROUP re T_RPAREN
+				{
+					$$ = opr(AST_NONCAP_GROUP, 1, $2);
 				}
 				;
 				
@@ -526,11 +480,11 @@ backref:
 				;
 								
 char:
-				T_CHAR 
+				T_CHAR
 				{
 					Valore val;
-					val.cVal = $1;
-					$$ = con(AST_CHAR, val);					
+					memcpy(val.utf8Val, $1, sizeof(val.utf8Val));
+					$$ = con(AST_CHAR, val);
 				}
 				| T_SPECIAL
 				{
@@ -722,22 +676,26 @@ set_item:
 				| unicode_any {$$ = $1;}
 				| unicode_prop {$$ = $1;}
 				| unicode_prop_neg {$$ = $1;}
+				| octal {$$ = $1;}
+				| hex {$$ = $1;}
+				| unicode {$$ = $1;}
+				| nul {$$ = $1;}
 				;
 				
 range:
-                char T_RANGE char
-                {
-                    if ( $1->type1 == AST_CHAR && $3->type1 == AST_CHAR
-                         && $1->u.con.value.cVal > $3->u.con.value.cVal )
-                    {
-                        char szError[1024];
-                        sprintf(szError, "range invertito: '%c' > '%c'.\n",
-                                $1->u.con.value.cVal, $3->u.con.value.cVal);
-                        yyerror(&@2, scanner, pTree, szInput, countGroups, szError);
-                        return 1;
-                    }
-                    $$ = opr(AST_RANGE, 2, $1, $3);
-                }
+				char T_RANGE char
+				{
+					if ( $1->type1 == AST_CHAR && $3->type1 == AST_CHAR
+						 && utf8_to_cp($1->u.con.value.utf8Val) > utf8_to_cp($3->u.con.value.utf8Val) )
+					{
+						char szError[1024];
+						sprintf(szError, "range invertito: '%s' > '%s'.\n",
+								$1->u.con.value.utf8Val, $3->u.con.value.utf8Val);
+						yyerror(&@2, scanner, pTree, szInput, countGroups, szError);
+						return 1;
+					}
+					$$ = opr(AST_RANGE, 2, $1, $3);
+				}
 				| unicode_prop T_RANGE unicode_prop
 				{
 					$$ = opr(AST_RANGE, 2, $1, $3);

@@ -77,7 +77,7 @@ void freeNode(nodeType *p)
 		return;
 		
 	if (p->type == typeCon)
-		if ( p->type1 == AST_STRING || p->type1 == AST_HEX
+		if ( p->type1 == AST_STRING || p->type1 == AST_OCTAL || p->type1 == AST_HEX
 			|| p->type1 == AST_UNICODE || p->type1 == AST_UNICODE_SCRIPT || p->type1 == AST_UNICODE_SCRIPT_NEG
 			|| p->type1 == AST_UNICODE_BLOCK || p->type1 == AST_UNICODE_BLOCK_NEG
 			)
@@ -98,6 +98,8 @@ void initTranslateParams(TranslateParams *pParams)
 	pParams->bInSet = 0;
 		
 	pParams->countGroups = 0;
+	
+	pParams->pendingBackref = 0;
 	
 	pParams->pHT_UnicodeBlocks = NULL;
 }

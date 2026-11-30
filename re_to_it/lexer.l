@@ -62,11 +62,17 @@ yycolumn += yyleng;
 %x uni
 %x unineg
 
+UTF8_2  [\xC2-\xDF][\x80-\xBF]
+UTF8_3  \xE0[\xA0-\xBF][\x80-\xBF]|[\xE1-\xEC\xEE\xEF][\x80-\xBF]{2}|\xED[\x80-\x9F][\x80-\xBF]
+UTF8_4  \xF0[\x90-\xBF][\x80-\xBF]{2}|[\xF1-\xF3][\x80-\xBF]{3}|\xF4[\x80-\x8F][\x80-\xBF]{2}
+UTF8_CH {UTF8_2}|{UTF8_3}|{UTF8_4}
+
 %%
 "(?="				{return T_OPEN_POSITIVE_LOOKAHEAD;}
 "(?!"				{return T_OPEN_NEGATIVE_LOOKAHEAD;}
 "(?<="				{return T_OPEN_POSITIVE_LOOKBEHIND;}
 "(?<!"				{return T_OPEN_NEGATIVE_LOOKBEHIND;}
+"(?:"				{return T_OPEN_NONCAP_GROUP;}
 <INITIAL,class>"(?#"	{yyextra->prevState = YYSTATE; BEGIN(comment);}
 <comment>")"		{BEGIN(yyextra->prevState);}
 <comment>"]"		{
@@ -546,10 +552,20 @@ yycolumn += yyleng;
 						return T_UNICODE_INVALID;
 					}
 										
-
 \\Q					{BEGIN(literal);}
 <literal>\\E		{BEGIN(INITIAL);}
-<literal>.			{yylval->cValue = yytext[0]; yyextra->bFirstClass = 0; return T_CHAR;}
+<literal>{UTF8_CH}	{
+						memcpy(yylval->utf8Value, yytext, yyleng);
+						yylval->utf8Value[yyleng] = '\0';
+						yyextra->bFirstClass = 0;
+						return T_CHAR;
+					}
+<literal>.			{
+						yylval->utf8Value[0] = yytext[0];
+						yylval->utf8Value[1] = '\0';
+						yyextra->bFirstClass = 0;
+						return T_CHAR;
+					}
 "{"					{
 						BEGIN(reprange);
 						return T_LBRACE;
@@ -563,7 +579,11 @@ yycolumn += yyleng;
 						BEGIN(INITIAL);
 						return T_RBRACE;
 					}
-<reprange>.			{yylval->cValue = yytext[0]; return T_CHAR;}					
+<reprange>.			{
+						yylval->utf8Value[0] = yytext[0];
+						yylval->utf8Value[1] = '\0';
+						return T_CHAR;
+					}					
 "|"					{return T_OR;}
 "^"					{return T_BOL;}
 "$"					{return T_EOL;}
@@ -572,33 +592,50 @@ yycolumn += yyleng;
 "?"					{return T_QUESTION;}
 "("					{return T_LPAREN;}
 ")"					{return T_RPAREN;}
-\\[1-9]				{yylval->iValue = atoi(&yytext[1]); return T_BACKREF;}
-<INITIAL,class>\\[0-7][0-7][0-7]?	{
-						yylval->strValue = (char*)malloc(sizeof(char)*strlen(yytext)+1);
+<INITIAL,class>\\0[0-7]{1,2}	{
+						yylval->strValue = (char*)malloc(strlen(yytext));
 						strcpy(yylval->strValue, &yytext[1]);
-						/* strcpy(yylval->strValue, yytext); */
+						yyextra->bFirstClass = 0;
+						return T_OCTAL;
+					}
+<INITIAL,class>\\0	{
+						yylval->cValue = '\0';
+						yyextra->bFirstClass = 0;
+						return T_NUL;
+					}
+<INITIAL>\\[1-9][0-9]*	{
+						yylval->iValue = atoi(&yytext[1]);
+						return T_BACKREF;
+					}
+<INITIAL>\\g\{[1-9][0-9]*\}	{
+						yylval->iValue = atoi(&yytext[3]);
+						return T_BACKREF;
+					}
+<class>\\[1-7][0-7]{0,2}	{
+						yylval->strValue = (char*)malloc(strlen(yytext));
+						strcpy(yylval->strValue, &yytext[1]);
+						yyextra->bFirstClass = 0;
 						return T_OCTAL;
 					}
 <INITIAL,class>\\[uU][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]	{
 						yylval->strValue = (char*)malloc(sizeof(char)*strlen(yytext)+1);
 						strcpy(yylval->strValue, &yytext[2]);
-						/* strcpy(yylval->strValue, yytext); */
+						yyextra->bFirstClass = 0;
 						return T_UNICODE;
 					}
 <INITIAL,class>\\x[0-9a-fA-F][0-9a-fA-F]?	{
 						yylval->strValue = (char*)malloc(sizeof(char)*strlen(yytext)+1);
 						strcpy(yylval->strValue, &yytext[2]);
-						/*strcpy(yylval->strValue, yytext);*/
+						yyextra->bFirstClass = 0;
 						return T_HEX;
 					}
 <INITIAL,class>\\x\{[0-9a-fA-F]+\}	{
 						yylval->strValue = (char*)malloc(sizeof(char)*strlen(yytext)+1);
 						strcpy(yylval->strValue, &yytext[3]);
-						/* strcpy(yylval->strValue, yytext); */
-						yylval->strValue[strlen(yylval->strValue) - 1] = '\0';						
+						yylval->strValue[strlen(yylval->strValue) - 1] = '\0';
+						yyextra->bFirstClass = 0;
 						return T_HEX;
-					}					
-<INITIAL,class>\\0	{yylval->cValue = '\0'; return T_NUL;}					
+					}
 "[^"				{
 						BEGIN(class);
 						yyextra->bFirstClass = 1;
@@ -612,17 +649,25 @@ yycolumn += yyleng;
 <class>"]"			{
 						if ( yyextra->bFirstClass )
 						{
-							yylval->cValue = ']';
+							strcpy(yylval->utf8Value, "]");
 							yyextra->bFirstClass = 0;
-							return T_CHAR;							
+							return T_CHAR;
 						}
 						yyextra->bFirstClass = 0;
 						BEGIN(INITIAL);
 						return T_END_SET;
 					}
 \\K					{return T_KAPPA;}
+<INITIAL>\\A		{return T_BOS;}
+<INITIAL>\\z		{return T_EOS;}
+<INITIAL>\\Z		{return T_EOS_NL;}
+<INITIAL,class>\\{UTF8_CH}	{
+						memcpy(yylval->utf8Value, yytext + 1, yyleng - 1);
+						yylval->utf8Value[yyleng - 1] = '\0';
+						yyextra->bFirstClass = 0;
+						return T_CHAR;
+					}
 <INITIAL,class>\\.	{
-						yylval->cValue = yytext[1];
 						switch (yytext[1])
 						{
 							case 'a':
@@ -642,12 +687,16 @@ yycolumn += yyleng;
 							case 'S':
 							case 'w':
 							case 'W':
+								yylval->cValue = yytext[1];
 								yyextra->bFirstClass = 0;
 								return T_SPECIAL;
 							case 'X':
+								yylval->cValue = yytext[1];
 								yyextra->bFirstClass = 0;
 								return T_UNICODE_ANY;							
 							default:
+								yylval->utf8Value[0] = yytext[1];
+								yylval->utf8Value[1] = '\0';
 								yyextra->bFirstClass = 0;
 								return T_CHAR;
 						}
@@ -655,14 +704,14 @@ yycolumn += yyleng;
 <class>"-"			{
 						if ( yyextra->bFirstClass )
 						{
-							yylval->cValue = '-';
+							strcpy(yylval->utf8Value, "-");
 							yyextra->bFirstClass = 0;
 							return T_CHAR;
 						}
 						yyextra->bFirstClass = 0;
 						return T_RANGE;
 					}
-<class>-/]			{yylval->cValue = '-'; yyextra->bFirstClass = 0; return T_CHAR;}
+<class>-/]			{strcpy(yylval->utf8Value, "-"); yyextra->bFirstClass = 0; return T_CHAR;}
 
 <INITIAL>"[:^alnum:]"	|
 <INITIAL>"[:alnum:]"	|
@@ -736,8 +785,18 @@ yycolumn += yyleng;
 					}
 
 "."					{yyextra->bFirstClass = 0; return T_ANY;}
-<INITIAL,class>.	{yylval->cValue = yytext[0]; yyextra->bFirstClass = 0; return T_CHAR;}
-
+<INITIAL,class>{UTF8_CH}	{
+						memcpy(yylval->utf8Value, yytext, yyleng);
+						yylval->utf8Value[yyleng] = '\0';
+						yyextra->bFirstClass = 0;
+						return T_CHAR;
+					}
+<INITIAL,class>.	{
+						yylval->utf8Value[0] = yytext[0];
+						yylval->utf8Value[1] = '\0';
+						yyextra->bFirstClass = 0;
+						return T_CHAR;
+					}
 %%
 
 void *yyalloc (yy_size_t  size , yyscan_t yyscanner)

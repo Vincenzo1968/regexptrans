@@ -186,7 +186,11 @@ typedef enum _enumTipo1
 	AST_POSSESSIVE_REPRANGE,
 	AST_RANGE,
 	AST_GROUP,
-	AST_LOOKAROUND,
+	//AST_LOOKAROUND,
+	AST_NONCAP_GROUP,
+	AST_ANCHOR_STR_BEGIN,
+	AST_ANCHOR_STR_END,
+	AST_ANCHOR_STR_END_NL,
 	AST_POSITIVE_LOOKAHEAD,
 	AST_NEGATIVE_LOOKAHEAD,
 	AST_POSITIVE_LOOKBEHIND,
@@ -237,6 +241,7 @@ typedef union _Valore
 {
 	char *strVal;
 	char cVal;
+	char utf8Val[5];
     int iVal;
 } Valore;
 
@@ -301,6 +306,7 @@ typedef struct _TranslateParams
 {
 	int bInSet;
 	int countGroups;
+	int pendingBackref;
 	HashTable **pHT_UnicodeBlocks;
 } TranslateParams;
 

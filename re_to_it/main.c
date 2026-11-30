@@ -1122,27 +1122,38 @@ void translate(nodeType *pTree, TranslateParams *pParams)
     case typeCon:
 		if ( pTree->type1 == AST_CHAR )
 		{
-			char c = pTree->u.con.value.cVal;
-			int needEscape = 0;
-			if ( !pParams->bInSet )
+			const char *s = pTree->u.con.value.utf8Val;
+			if ( s[1] == '\0' )
 			{
-				switch (c)
+				char c = s[0];
+				int needEscape = 0;
+				if ( !pParams->bInSet )
 				{
-					case '.': case '*': case '+': case '?':
-					case '(': case ')': case '[': case ']':
-					case '{': case '}': case '|': case '^':
-					case '$': case '\\':
-						needEscape = 1;
-						break;
+					switch (c)
+					{
+						case '.': case '*': case '+': case '?':
+						case '(': case ')': case '[': case ']':
+						case '{': case '}': case '|': case '^':
+						case '$': case '\\':
+							needEscape = 1;
+							break;
+					}
 				}
+				if ( c == '\\' || c == '"' )
+					needEscape = 1;
+				if ( needEscape )
+					fprintf(stdout, "\"\\%c\"", c);
+				else
+					fprintf(stdout, "\"%c\"", c);
 			}
-			/* barra rovesciata e virgolette vanno protette anche negli insiemi */
-			if ( c == '\\' || c == '"' )
-				needEscape = 1;
-			if ( needEscape )
-				fprintf(stdout, "\"\\%c\"", c);
 			else
-				fprintf(stdout, "\"%c\"", c);
+			{
+				fprintf(stdout, "\"%s\"", s);
+			}
+		}
+		else if ( pTree->type1 == AST_ANCHOR_STR_BEGIN )
+		{
+			fprintf(stdout, "inizio assoluto della stringa");
 		}
 		else if ( pTree->type1 == AST_ANCHOR_BEGIN )
 		{
@@ -1151,6 +1162,26 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 		else if ( pTree->type1 == AST_ANCHOR_END )
 		{
 			fprintf(stdout, "fine della linea /*(o stringa)*/");
+		}
+		else if ( pTree->type1 == AST_ANCHOR_STR_BEGIN )
+		{
+			fprintf(stdout, "inizio assoluto della stringa");
+		}
+		else if ( pTree->type1 == AST_ANCHOR_STR_END )
+		{
+			fprintf(stdout, "fine assoluta della stringa");
+		}
+		else if ( pTree->type1 == AST_ANCHOR_STR_END_NL )
+		{
+			fprintf(stdout, "fine della stringa /*(o prima dell'ultima nuova linea)*/");
+		}
+		else if ( pTree->type1 == AST_ANCHOR_STR_END )
+		{
+			fprintf(stdout, "fine assoluta della stringa");
+		}
+		else if ( pTree->type1 == AST_ANCHOR_STR_END_NL )
+		{
+			fprintf(stdout, "fine della stringa /*(o prima dell'ultima nuova linea)*/");
 		}
 		else if ( pTree->type1 == AST_ANY )
 		{
@@ -1390,7 +1421,14 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 				return;
 			case AST_CONCATENATION:
 				translate(pTree->u.opr.op[0], pParams);
-				fprintf(stdout, "\nseguito da ");				
+				if ( !(pTree->u.opr.op[1]->type == typeOpr &&
+					  (pTree->u.opr.op[1]->u.opr.oper == AST_POSITIVE_LOOKAHEAD ||
+					   pTree->u.opr.op[1]->u.opr.oper == AST_NEGATIVE_LOOKAHEAD ||
+					   pTree->u.opr.op[1]->u.opr.oper == AST_POSITIVE_LOOKBEHIND ||
+					   pTree->u.opr.op[1]->u.opr.oper == AST_NEGATIVE_LOOKBEHIND)) )
+				{
+					fprintf(stdout, "\nseguito da ");
+				}
 				translate(pTree->u.opr.op[1], pParams);
 				return;
 			case AST_STAR:
@@ -1411,48 +1449,45 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 			case AST_LAZY_STAR:
 				fprintf(stdout, "zero o più ");
 				translate(pTree->u.opr.op[0], pParams);
-				fprintf(stdout, " riluttante /*(fino alla corrispondenza più vicina di)*/ \n");
-				translate(pTree->u.opr.op[1], pParams);
-				return;			
+				fprintf(stdout, " riluttante /*(fino alla corrispondenza più vicina)*/");
+				return;
 			case AST_LAZY_PLUS:
 				fprintf(stdout, "uno o più ");
-				translate(pTree->u.opr.op[0], pParams);						
-				fprintf(stdout, " riluttante /*(fino alla corrispondenza più vicina di)*/ \n");
-				translate(pTree->u.opr.op[1], pParams);
+				translate(pTree->u.opr.op[0], pParams);
+				fprintf(stdout, " riluttante /*(fino alla corrispondenza più vicina)*/");
 				return;
 			case AST_LAZY_QUESTION:
 				fprintf(stdout, "zero o uno ");
-				translate(pTree->u.opr.op[0], pParams);									
-				fprintf(stdout, " riluttante /*(fino alla corrispondenza più vicina di)*/ \n");
-				translate(pTree->u.opr.op[1], pParams);
-				return;																		
+				translate(pTree->u.opr.op[0], pParams);
+				fprintf(stdout, " riluttante /*(fino alla corrispondenza più vicina)*/");
+				return;
 			case AST_LAZY_REPRANGE:
 				printRepRange(pTree, pParams);
-				fprintf(stdout, " riluttante /*(fino alla corrispondenza più vicina di)*/ \n");
-				translate(pTree->u.opr.op[3], pParams);
-				return;			
+				fprintf(stdout, " riluttante /*(fino alla corrispondenza più vicina)*/");
+				return;
 			case AST_POSSESSIVE_STAR:
 				fprintf(stdout, "zero o più ");
 				translate(pTree->u.opr.op[0], pParams);
-				fprintf(stdout, " possessivo /*(non restituisce i caratteri già presi: niente backtracking)*/ seguito da \n");
-				translate(pTree->u.opr.op[1], pParams);
-				return;			
+				fprintf(stdout, " possessivo /*(non restituisce i caratteri già presi: niente backtracking)*/");
+				return;
 			case AST_POSSESSIVE_PLUS:
 				fprintf(stdout, "uno o più ");
-				translate(pTree->u.opr.op[0], pParams);						
-				fprintf(stdout, " possessivo /*(non restituisce i caratteri già presi: niente backtracking)*/ seguito da \n");
-				translate(pTree->u.opr.op[1], pParams);
+				translate(pTree->u.opr.op[0], pParams);
+				fprintf(stdout, " possessivo /*(non restituisce i caratteri già presi: niente backtracking)*/");
 				return;
 			case AST_POSSESSIVE_QUESTION:
 				fprintf(stdout, "zero o uno ");
-				translate(pTree->u.opr.op[0], pParams);									
-				fprintf(stdout, " possessivo /*(non restituisce i caratteri già presi: niente backtracking)*/ seguito da \n");
-				translate(pTree->u.opr.op[1], pParams);
-				return;																		
+				translate(pTree->u.opr.op[0], pParams);
+				fprintf(stdout, " possessivo /*(non restituisce i caratteri già presi: niente backtracking)*/");
+				return;
 			case AST_POSSESSIVE_REPRANGE:
 				printRepRange(pTree, pParams);
-				fprintf(stdout, " possessivo /*(non restituisce i caratteri già presi: niente backtracking)*/ \n");
-				translate(pTree->u.opr.op[3], pParams);
+				fprintf(stdout, " possessivo /*(non restituisce i caratteri già presi: niente backtracking)*/");
+				return;
+			case AST_NONCAP_GROUP:
+				fprintf(stdout, "\ngruppo non catturante (\n");
+				translate(pTree->u.opr.op[0], pParams);
+				fprintf(stdout, "\n) ");
 				return;							
 			case AST_GROUP:
 				fprintf(stdout, "\n(\n");
@@ -1464,10 +1499,6 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 				fprintf(stdout, "\nma il match restituito sarà\n(\n");
 				translate(pTree->u.opr.op[1], pParams);
 				fprintf(stdout, "\n)\n");
-				return;
-			case AST_LOOKAROUND:
-				translate(pTree->u.opr.op[0], pParams);
-				translate(pTree->u.opr.op[1], pParams);
 				return;
 			case AST_POSITIVE_LOOKAHEAD:
 				fprintf(stdout, " se e solo se seguito da\n(\n");

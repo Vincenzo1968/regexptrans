@@ -48,6 +48,26 @@
 #include "ast.h"
 #include "parser.h"
 
+static int is_single_utf8_char(const char *s, int len)
+{
+	const unsigned char *u = (const unsigned char *)s;
+	if (len == 1)
+		return u[0] < 0x80;
+	if (len == 2)
+		return (u[0] >= 0xC2 && u[0] <= 0xDF) && ((u[1] & 0xC0) == 0x80);
+	if (len == 3)
+		return ((u[0] == 0xE0 && u[1] >= 0xA0 && u[1] <= 0xBF) ||
+				(((u[0] >= 0xE1 && u[0] <= 0xEC) || u[0] == 0xEE || u[0] == 0xEF) && (u[1] & 0xC0) == 0x80) ||
+				(u[0] == 0xED && u[1] >= 0x80 && u[1] <= 0x9F)) &&
+			   ((u[2] & 0xC0) == 0x80);
+	if (len == 4)
+		return ((u[0] == 0xF0 && u[1] >= 0x90 && u[1] <= 0xBF) ||
+				(u[0] >= 0xF1 && u[0] <= 0xF3 && (u[1] & 0xC0) == 0x80) ||
+				(u[0] == 0xF4 && u[1] >= 0x80 && u[1] <= 0x8F)) &&
+			   ((u[2] & 0xC0) == 0x80) && ((u[3] & 0xC0) == 0x80);
+	return 0;
+}
+
 #define YY_EXIT_FAILURE ( (void)yyscanner, 2 )
 
 #define YY_USER_ACTION yyget_lloc(yyscanner)->first_line = yyget_lloc(yyscanner)->last_line = yylineno; \
@@ -59,6 +79,7 @@ yycolumn += yyleng;
 %x comment
 %x comment_sl
 %x esadec
+%x ottale
 
 %%
 
@@ -151,7 +172,15 @@ yycolumn += yyleng;
 "occupare"				{return T_KW_OCCUPARE;}
 "occupa"				{return T_KW_OCCUPA;}
 "oppure"				{return T_KW_OPPURE;}
-"ottale"				{return T_KW_OTTALE;}
+"ottale"				{BEGIN(ottale); return T_KW_OTTALE;}
+<ottale>[ \t]+			{}
+<ottale>[0-7]{1,3}		{
+							yylval->strValue = (char*)malloc(strlen(yytext) + 1);
+							strcpy(yylval->strValue, yytext);
+							BEGIN(INITIAL);
+							return T_OCTAL_STR;
+						}
+<ottale>.|\n			{BEGIN(INITIAL); return T_KW_UNKNOWN;}
 "parola"				{return T_KW_PAROLA;}
 "paragrafo"				{return T_KW_PARAGRAFO;}
 "parentesi"				{return T_KW_PARENTESI;}
@@ -210,6 +239,10 @@ yycolumn += yyleng;
 "visibile"				{return T_KW_VISIBILE;}
 "vuota"					{return T_KW_VUOTA;}
 "zero"					{return T_KW_ZERO;}
+"assoluta"				{return T_KW_ASSOLUTA;}
+"assoluto"				{return T_KW_ASSOLUTO;}
+"catturante"			{return T_KW_CATTURANTE;}
+"stringa"				{return T_KW_STRINGA;}
 
 "all"					{return T_KW_ALL;}
 "ad"					{return T_KW_AD;}
@@ -342,9 +375,9 @@ I(n|s)[[:alnum:]_-]+	{
 <string>"\""			{
 							BEGIN(INITIAL);
 							yyextra->szString[yyextra->indexString] = '\0';
-							if ( yyextra->indexString == 1 )
+							if ( is_single_utf8_char(yyextra->szString, yyextra->indexString) )
 							{
-								yylval->cValue = yyextra->szString[0];
+								memcpy(yylval->utf8Value, yyextra->szString, yyextra->indexString + 1);
 								yyextra->indexString = 0;
 								return T_CHAR;
 							}
