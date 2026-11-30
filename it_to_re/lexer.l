@@ -333,6 +333,9 @@ I(n|s)[[:alnum:]_-]+	{
 <string>"\\\""			{
 							yyextra->szString[yyextra->indexString++] = '"';
 						}					
+<string>"\\\\"			{
+							yyextra->szString[yyextra->indexString++] = '\\';
+						}
 <string>"\""			{
 							BEGIN(INITIAL);
 							yyextra->szString[yyextra->indexString] = '\0';

@@ -329,7 +329,7 @@ reprange:
 					nodeType *p2;
 					
 					val1.iVal = $2;
-					val2.iVal = 0;
+					val2.iVal = -1;	/* senza limite */
 					
 					p1 = con(AST_INTEGER, val1);
 					p2 = con(AST_INTEGER, val2);
@@ -344,7 +344,7 @@ reprange:
 					nodeType *p2;
 					
 					val1.iVal = $2;
-					val2.iVal = 0;
+					val2.iVal = -1;	/* senza limite */
 					
 					p1 = con(AST_INTEGER, val1);
 					p2 = con(AST_INTEGER, val2);
@@ -359,7 +359,7 @@ reprange:
 					nodeType *p2;
 					
 					val1.iVal = $2;
-					val2.iVal = 0;
+					val2.iVal = -1;	/* senza limite */
 					
 					p1 = con(AST_INTEGER, val1);
 					p2 = con(AST_INTEGER, val2);

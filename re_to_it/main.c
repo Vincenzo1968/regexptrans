@@ -1078,20 +1078,20 @@ void printUnicodeProperties(int prop, int pos)
 /* "N", "N a M" oppure "almeno N" ripetizioni di op[2] */
 static void printRepRange(nodeType *pTree, TranslateParams *pParams)
 {
-	if ( pTree->u.opr.op[0]->u.con.value.iVal == pTree->u.opr.op[1]->u.con.value.iVal )
+	if ( pTree->u.opr.op[1]->u.con.value.iVal < 0 )
+	{
+		fprintf(stdout, "almeno ");
+		translate(pTree->u.opr.op[0], pParams);
+	}
+	else if ( pTree->u.opr.op[0]->u.con.value.iVal == pTree->u.opr.op[1]->u.con.value.iVal )
 	{
 		translate(pTree->u.opr.op[0], pParams);
 	}
-	else if ( pTree->u.opr.op[1]->u.con.value.iVal > 0 )
+	else
 	{
 		translate(pTree->u.opr.op[0], pParams);
 		fprintf(stdout, " a ");
 		translate(pTree->u.opr.op[1], pParams);
-	}
-	else
-	{
-		fprintf(stdout, "almeno ");
-		translate(pTree->u.opr.op[0], pParams);
 	}
 	fprintf(stdout, " ripetizioni di ");
 	translate(pTree->u.opr.op[2], pParams);
@@ -1121,6 +1121,9 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 						break;
 				}
 			}
+			/* barra rovesciata e virgolette vanno protette anche negli insiemi */
+			if ( c == '\\' || c == '"' )
+				needEscape = 1;
 			if ( needEscape )
 				fprintf(stdout, "\"\\%c\"", c);
 			else
@@ -1289,15 +1292,7 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 		}		
 		else if ( pTree->type1 == AST_BACKREF )
 		{
-			if ( pTree->u.con.value.iVal > pParams->countGroups )
-			{
-				fprintf(stderr, "Errore backreference: riferimento a gruppo %d non valido. Ci sono soltanto %d gruppi.\n", pTree->u.con.value.iVal, pParams->countGroups);
-				return;
-			}
-			else
-			{
-				translate(pParams->arrayGroups[pTree->u.con.value.iVal - 1], pParams);
-			}
+			fprintf(stdout, "gruppo %d /*(lo stesso testo catturato dal gruppo %d)*/", pTree->u.con.value.iVal, pTree->u.con.value.iVal);
 		}		
 		else if ( pTree->type1 == AST_SPECIALCHAR )
 		{
@@ -1445,7 +1440,6 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 				translate(pTree->u.opr.op[3], pParams);
 				return;							
 			case AST_GROUP:
-				pParams->arrayGroups[pParams->countGroups++] = pTree->u.opr.op[0];
 				fprintf(stdout, "\n(\n");
 				translate(pTree->u.opr.op[0], pParams);		
 				fprintf(stdout, "\n) ");
@@ -1515,6 +1509,7 @@ char* prescan(char const *s, char const *szExeName)
 {
 	char *retString = NULL;
 	int len;
+	int n = 0;
 	
 	len = strlen(s);
 	if ( len <= 0 )
@@ -1523,7 +1518,11 @@ char* prescan(char const *s, char const *szExeName)
 		return NULL;
 	}
 		
-	if ( s[len-1] == '\\' )
+	/* una barra finale e' valida se fa parte di una coppia "\\\\" */
+	while ( n < len && s[len-1-n] == '\\' )
+		n++;
+
+	if ( n % 2 == 1 )
 	{
 		fprintf(stderr, "Errore: Carattere \"backslash\" alla fine della riga\n");
 		return NULL;		

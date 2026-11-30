@@ -23,7 +23,6 @@
 #ifndef AST_H
 #define AST_H
 
-#define SIZE_ARRAY_GROUPS 100
 #define SIZE_ARRAY_LINESINFO 1024
 #define BLOCK_SIZE 4096
 
@@ -300,7 +299,6 @@ typedef struct _MyLexParam
 typedef struct _TranslateParams
 {
 	int bInSet;
-	nodeType* arrayGroups[SIZE_ARRAY_GROUPS];
 	int countGroups;
 	HashTable **pHT_UnicodeBlocks;
 } TranslateParams;

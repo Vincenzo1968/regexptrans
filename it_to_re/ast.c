@@ -95,12 +95,8 @@ void freeNode(nodeType *p)
 
 void initTranslateParams(TranslateParams *pParams)
 {
-	int i;
-	
 	pParams->bInSet = 0;
 		
-	for (i = 0; i < SIZE_ARRAY_GROUPS; i++)
-		pParams->arrayGroups[i] = NULL;
 	pParams->countGroups = 0;
 	
 	pParams->pHT_UnicodeBlocks = NULL;

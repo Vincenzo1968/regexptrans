@@ -196,6 +196,14 @@ reprange:
 					nodeType *p1;
 					nodeType *p2;
 					
+					if ( $3 > $5 )
+					{
+						char szError[1024];
+						sprintf(szError, "ripetizioni invertite: %d > %d.\n", $3, $5);
+						yyerror(&@5, scanner, pTree, szInput, countGroups, szError);
+						return 1;
+					}
+
 					val1.iVal = $3;
 					val2.iVal = $5;
 					
@@ -211,6 +219,14 @@ reprange:
 					nodeType *p1;
 					nodeType *p2;
 					
+					if ( $3 > $5 )
+					{
+						char szError[1024];
+						sprintf(szError, "ripetizioni invertite: %d > %d.\n", $3, $5);
+						yyerror(&@5, scanner, pTree, szInput, countGroups, szError);
+						return 1;
+					}
+
 					val1.iVal = $3;
 					val2.iVal = $5;
 					
@@ -226,6 +242,14 @@ reprange:
 					nodeType *p1;
 					nodeType *p2;
 					
+					if ( $3 > $5 )
+					{
+						char szError[1024];
+						sprintf(szError, "ripetizioni invertite: %d > %d.\n", $3, $5);
+						yyerror(&@5, scanner, pTree, szInput, countGroups, szError);
+						return 1;
+					}
+
 					val1.iVal = $3;
 					val2.iVal = $5;
 					
@@ -332,7 +356,7 @@ reprange:
 					nodeType *p2;
 					
 					val1.iVal = $3;
-					val2.iVal = 0;
+					val2.iVal = -1;	/* senza limite */
 					
 					p1 = con(AST_INTEGER, val1);
 					p2 = con(AST_INTEGER, val2);
@@ -347,7 +371,7 @@ reprange:
 					nodeType *p2;
 					
 					val1.iVal = $3;
-					val2.iVal = 0;
+					val2.iVal = -1;	/* senza limite */
 					
 					p1 = con(AST_INTEGER, val1);
 					p2 = con(AST_INTEGER, val2);
@@ -362,7 +386,7 @@ reprange:
 					nodeType *p2;
 					
 					val1.iVal = $3;
-					val2.iVal = 0;
+					val2.iVal = -1;	/* senza limite */
 					
 					p1 = con(AST_INTEGER, val1);
 					p2 = con(AST_INTEGER, val2);

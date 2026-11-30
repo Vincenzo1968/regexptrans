@@ -1084,7 +1084,11 @@ void translate(nodeType *pTree, TranslateParams *pParams)
     case typeCon:
 		if ( pTree->type1 == AST_CHAR )
 		{
-			fprintf(stdout, "%c", pTree->u.con.value.cVal);
+			char c = pTree->u.con.value.cVal;
+			/* negli insiemi anche [ ] ^ - hanno un significato speciale */
+			if ( c == '\\' || (pParams->bInSet && (c == '[' || c == ']' || c == '^' || c == '-')) )
+				fprintf(stdout, "\\");
+			fprintf(stdout, "%c", c);
 		}
 		else if ( pTree->type1 == AST_STRING )
 		{
@@ -1303,7 +1307,7 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 					translate(pTree->u.opr.op[0], pParams);
 					fprintf(stdout, "}");					
 				}			
-				else if ( pTree->u.opr.op[1]->u.con.value.iVal > 0 )
+				else if ( pTree->u.opr.op[1]->u.con.value.iVal >= 0 )
 				{
 					translate(pTree->u.opr.op[2], pParams);
 					fprintf(stdout, "{");
@@ -1340,7 +1344,7 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 					translate(pTree->u.opr.op[0], pParams);
 					fprintf(stdout, "}?");
 				}			
-				else if ( pTree->u.opr.op[1]->u.con.value.iVal > 0 )
+				else if ( pTree->u.opr.op[1]->u.con.value.iVal >= 0 )
 				{
 					
 					translate(pTree->u.opr.op[2], pParams);
@@ -1380,7 +1384,7 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 					translate(pTree->u.opr.op[0], pParams);
 					fprintf(stdout, "}+");
 				}			
-				else if ( pTree->u.opr.op[1]->u.con.value.iVal > 0 )
+				else if ( pTree->u.opr.op[1]->u.con.value.iVal >= 0 )
 				{
 					
 					translate(pTree->u.opr.op[2], pParams);
@@ -1400,7 +1404,7 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 				translate(pTree->u.opr.op[3], pParams);
 				return;
 			case AST_GROUP:
-				pParams->arrayGroups[pParams->countGroups++] = pTree->u.opr.op[0];
+				pParams->countGroups++;
 				fprintf(stdout, "(");
 				translate(pTree->u.opr.op[0], pParams);		
 				fprintf(stdout, ")");
