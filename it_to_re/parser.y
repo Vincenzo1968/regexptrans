@@ -70,6 +70,17 @@ static int is_valid_flags(const char *s)
 		return 0;
 	return (before_dash + after_dash) > 0;
 }
+
+static int is_valid_backtrack_verb(const char *s)
+{
+    return strcmp(s, "ACCEPT") == 0 ||
+           strcmp(s, "FAIL") == 0 ||
+           strcmp(s, "F") == 0 ||
+           strcmp(s, "COMMIT") == 0 ||
+           strcmp(s, "PRUNE") == 0 ||
+           strcmp(s, "SKIP") == 0 ||
+           strcmp(s, "THEN") == 0;
+}
 %}
 
 %union {
@@ -102,6 +113,8 @@ static int is_valid_flags(const char *s)
 %token T_KW_PER T_KW_SURROGATI T_KW_CODIFICA T_KW_UTF16 T_KW_CUI T_KW_E_VERBO T_KW_STATO T_KW_ASSEGNATO T_KW_NESSUN T_KW_BLOCCO T_KW_ALLA T_KW_APPARTENGA
 %token T_KW_VUOTA T_KW_VUOTO T_KW_DELLA T_KW_FINE T_KW_RIFERIMENTO T_KW_OPZIONI
 %token T_KW_ASSOLUTO T_KW_ASSOLUTA T_KW_CATTURANTE T_KW_STRINGA
+%token T_KW_ALLORA T_KW_ALTRIMENTI T_KW_ATOMICO T_KW_BACKTRACKING T_KW_CHIAMATA T_KW_CONDIZIONE T_KW_DEFINE T_KW_ESPRESSIONE T_KW_INTERA T_KW_RELATIVO T_KW_RICORSIONE T_KW_SULL
+%token <iValue> T_REL_INTEGER
 
 %token T_LPAREN T_RPAREN T_BEGIN_NEG_SET T_BEGIN_POS_SET T_END_SET T_COMMA T_COLON T_DIV
 %token <utf8Value> T_CHAR
@@ -120,6 +133,7 @@ static int is_valid_flags(const char *s)
 %type <nPtr> goal re branch simple_re concatenation basic_re star plus question reprange inline_flags
 %type <nPtr> anchor lookaround group elementary_re set positive_set negative_set set_items set_item range_endpoint range
 %type <strValue> group_name
+%type <nPtr> conditional cond_head
 
 %lex-param {void * scanner}
 %parse-param {void * scanner}
@@ -196,8 +210,54 @@ basic_re:		elementary_re {$$ = $1;}
 				| anchor {$$ = $1;}
 				| lookaround {$$ = $1;}
 				| inline_flags { $$ = $1; }
+				| conditional {$$ = $1;}
 				;
 				
+cond_head:
+				T_KW_GRUPPO T_INTEGER
+				{
+					Valore val;
+					val.iVal = $2;
+					$$ = con(AST_COND_GROUP_NUM, val);
+				}
+				| T_KW_GRUPPO group_name
+				{
+					Valore val;
+					val.strVal = $2;
+					$$ = con(AST_COND_GROUP_NAME, val);
+				}
+				| T_KW_RICORSIONE
+				{
+					Valore val;
+					val.iVal = 0;
+					$$ = con(AST_COND_RECURSE, val);
+				}
+				| T_KW_RICORSIONE T_KW_GRUPPO group_name
+				{
+					Valore val;
+					val.strVal = $3;
+					$$ = con(AST_COND_NAMED_RECURSE, val);
+				}
+				| T_KW_DEFINE
+				{
+					Valore val;
+					val.iVal = 0;
+					$$ = con(AST_COND_DEFINE, val);
+				}
+				| lookaround { $$ = $1; }
+				;
+
+conditional:
+				T_KW_SE T_KW_CONDIZIONE T_LPAREN cond_head T_RPAREN T_KW_ALLORA T_LPAREN re T_RPAREN
+				{
+					$$ = opr(AST_CONDITIONAL, 2, $4, $8);
+				}
+				| T_KW_SE T_KW_CONDIZIONE T_LPAREN cond_head T_RPAREN T_KW_ALLORA T_LPAREN re T_RPAREN T_KW_ALTRIMENTI T_LPAREN re T_RPAREN
+				{
+					$$ = opr(AST_CONDITIONAL, 3, $4, $8, $12);
+				}
+				;
+
 inline_flags:
 				T_KW_OPZIONI group_name
 				{
@@ -419,6 +479,45 @@ elementary_re:
 				| hex {$$ = $1;}
 				| unicode {$$ = $1;}
 				| set {$$ = $1;}
+				| T_KW_RICORSIONE T_KW_SULL T_APICE T_KW_INTERA T_KW_ESPRESSIONE
+				{
+					Valore val;
+					val.iVal = 0;
+					$$ = con(AST_RECURSE, val);
+				}
+				| T_KW_CHIAMATA T_KW_A T_KW_GRUPPO T_INTEGER
+				{
+					Valore val;
+					val.iVal = $4;
+					$$ = con(AST_RECURSE, val);
+				}
+				| T_KW_CHIAMATA T_KW_A T_KW_GRUPPO T_KW_RELATIVO T_REL_INTEGER
+				{
+					Valore val;
+					val.iVal = $5;
+					$$ = con(AST_REL_RECURSE, val);
+				}
+				| T_KW_CHIAMATA T_KW_A T_KW_GRUPPO group_name
+				{
+					Valore val;
+					val.strVal = $4;
+					$$ = con(AST_NAMED_RECURSE, val);
+				}
+				| T_KW_CONTROLLO T_KW_BACKTRACKING group_name
+				{
+					Valore val;
+					if ( !is_valid_backtrack_verb($3) )
+					{
+						char szError[1024];
+						snprintf(szError, sizeof(szError), "verbo di controllo backtracking '%s' non valido.\n", $3);
+						yyerror(&@3, scanner, pTree, szInput, countGroups, szError);
+						free($3);
+						$$ = NULL;
+						YYABORT;
+					}
+					val.strVal = $3;
+					$$ = con(AST_BACKTRACK_VERB, val);
+				}
 				;
 
 group:
@@ -463,6 +562,10 @@ group:
 					val.strVal = $4;
 					pFlags = con(AST_INLINE_FLAGS, val);
 					$$ = opr(AST_FLAGS_GROUP, 2, pFlags, $6);
+				}
+				| T_KW_GRUPPO T_KW_ATOMICO T_LPAREN re T_RPAREN
+				{
+					$$ = opr(AST_ATOMIC_GROUP, 1, $4);
 				}
 				;
 
@@ -1168,6 +1271,12 @@ char:
 					Valore val;
 					val.cVal = 'B';
 					$$ = con(AST_SPECIALCHAR, val);
+				}
+				| T_KW_UN T_KW_CARATTERE T_KW_ASCII T_KW_DI T_KW_CONTROLLO T_CHAR
+				{
+					Valore val;
+					val.cVal = $6[0];
+					$$ = con(AST_CONTROL_CHAR, val);
 				}
 				;		
 				

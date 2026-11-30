@@ -66,6 +66,9 @@ static int node_codepoint(const nodeType *n, uint32_t *cp)
 		case AST_UNICODE:
 			*cp = (uint32_t)strtoul(n->u.con.value.strVal, NULL, 16);
 			return 1;
+		case AST_CONTROL_CHAR:
+			*cp = ((unsigned char)n->u.con.value.cVal) ^ 0x40;
+			return 1;
 		case AST_SPECIALCHAR:
 			switch ( n->u.con.value.cVal )
 			{
@@ -86,6 +89,17 @@ static int node_codepoint(const nodeType *n, uint32_t *cp)
 		default:
 			return 0;
 	}
+}
+
+static int is_valid_backtrack_verb(const char *s)
+{
+	return strcmp(s, "ACCEPT") == 0 ||
+	       strcmp(s, "FAIL") == 0 ||
+	       strcmp(s, "F") == 0 ||
+	       strcmp(s, "COMMIT") == 0 ||
+	       strcmp(s, "PRUNE") == 0 ||
+	       strcmp(s, "SKIP") == 0 ||
+	       strcmp(s, "THEN") == 0;
 }
 %}
 
@@ -115,6 +129,15 @@ static int node_codepoint(const nodeType *n, uint32_t *cp)
 %token <strValue> T_POSIX_UNKNOWN T_POSIX_OUT
 %token <strValue> T_OPEN_NAMED_GROUP T_NAMED_BACKREF
 %token <strValue> T_INLINE_FLAGS T_OPEN_FLAGS_GROUP
+
+%token T_OPEN_ATOMIC_GROUP T_OPEN_COND_RECURSE T_OPEN_COND_DEFINE
+%token T_OPEN_COND_POS_LA T_OPEN_COND_NEG_LA T_OPEN_COND_POS_LB T_OPEN_COND_NEG_LB
+%token <cValue> T_CONTROL_CHAR
+%token <iValue> T_RECURSE T_REL_RECURSE T_OPEN_COND_NUM
+%token <strValue> T_NAMED_RECURSE T_OPEN_COND_NAME T_OPEN_COND_NAMED_RECURSE T_BACKTRACK_VERB
+
+%type <nPtr> conditional cond_head
+
 
 %type <nPtr> char any unicode_any unicode_prop unicode_prop_neg backref nul octal hex unicode inline_flags
 %type <nPtr> goal re branch simple_re concatenation basic_re star plus question reprange
@@ -174,6 +197,40 @@ basic_re:
 				| anchor {$$ = $1;}
 				| lookaround {$$ = $1;}
 				| inline_flags {$$ = $1;}
+				| T_RECURSE
+				{
+					Valore val;
+					val.iVal = $1;
+					$$ = con(AST_RECURSE, val);
+				}
+				| conditional {$$ = $1;}
+				| T_REL_RECURSE
+				{
+					Valore val;
+					val.iVal = $1;
+					$$ = con(AST_REL_RECURSE, val);
+				}
+				| T_NAMED_RECURSE
+				{
+					Valore val;
+					val.strVal = $1;
+					$$ = con(AST_NAMED_RECURSE, val);
+				}
+				| T_BACKTRACK_VERB
+				{
+					Valore val;
+					if ( !is_valid_backtrack_verb($1) )
+					{
+						char szError[1024];
+						snprintf(szError, sizeof(szError), "verbo di controllo backtracking '(*%s)' non valido.\n", $1);
+						yyerror(&@1, scanner, pTree, szInput, countGroups, szError);
+						free($1);
+						$$ = NULL;
+						YYABORT;
+					}
+					val.strVal = $1;
+					$$ = con(AST_BACKTRACK_VERB, val);
+				}
 				;
 
 inline_flags:
@@ -457,6 +514,10 @@ group:
 					pFlags = con(AST_INLINE_FLAGS, val);
 					$$ = opr(AST_FLAGS_GROUP, 2, pFlags, $2);
 				}
+				| T_OPEN_ATOMIC_GROUP re T_RPAREN
+				{
+					$$ = opr(AST_ATOMIC_GROUP, 1, $2);
+				}
 				;
 				
 any:
@@ -700,7 +761,13 @@ char:
 					free($1);
 					$$ = NULL;
 					YYABORT;
-				}												
+				}
+				| T_CONTROL_CHAR
+				{
+					Valore val;
+					val.cVal = $1;
+					$$ = con(AST_CONTROL_CHAR, val);
+				}							
 				;
 				
 nul:
@@ -784,6 +851,66 @@ range_endpoint:
 				| hex {$$ = $1;}
 				| unicode {$$ = $1;}
 				| nul {$$ = $1;}
+				;
+
+cond_head:
+				T_OPEN_COND_NUM
+				{
+					Valore val;
+					val.iVal = $1;
+					$$ = con(AST_COND_GROUP_NUM, val);
+				}
+				| T_OPEN_COND_NAME
+				{
+					Valore val;
+					val.strVal = $1;
+					$$ = con(AST_COND_GROUP_NAME, val);
+				}
+				| T_OPEN_COND_RECURSE
+				{
+					Valore val;
+					val.iVal = 0;
+					$$ = con(AST_COND_RECURSE, val);
+				}
+				| T_OPEN_COND_NAMED_RECURSE
+				{
+					Valore val;
+					val.strVal = $1;
+					$$ = con(AST_COND_NAMED_RECURSE, val);
+				}
+				| T_OPEN_COND_DEFINE
+				{
+					Valore val;
+					val.iVal = 0;
+					$$ = con(AST_COND_DEFINE, val);
+				}
+				| T_OPEN_COND_POS_LA re T_RPAREN
+				{
+					$$ = opr(AST_POSITIVE_LOOKAHEAD, 1, $2);
+				}
+				| T_OPEN_COND_NEG_LA re T_RPAREN
+				{
+					$$ = opr(AST_NEGATIVE_LOOKAHEAD, 1, $2);
+				}
+				| T_OPEN_COND_POS_LB re T_RPAREN
+				{
+					$$ = opr(AST_POSITIVE_LOOKBEHIND, 1, $2);
+				}
+				| T_OPEN_COND_NEG_LB re T_RPAREN
+				{
+					$$ = opr(AST_NEGATIVE_LOOKBEHIND, 1, $2);
+				}
+				;
+
+conditional:
+				cond_head branch T_RPAREN
+				{
+					$$ = opr(AST_CONDITIONAL, 2, $1, $2);
+				}
+				| cond_head branch T_OR branch T_RPAREN
+				{
+					$$ = opr(AST_CONDITIONAL, 3, $1, $2, $4);
+				}
 				;
 
 set_item:

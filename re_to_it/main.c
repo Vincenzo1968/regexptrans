@@ -253,6 +253,49 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 				fprintf(stdout, "\"%s\"", s);
 			}
 		}
+		else if ( pTree->type1 == AST_CONTROL_CHAR )
+		{
+			fprintf(stdout, "un carattere ascii di controllo \"%c\"", pTree->u.con.value.cVal);
+		}
+		else if ( pTree->type1 == AST_RECURSE )
+		{
+			if ( pTree->u.con.value.iVal == 0 )
+				fprintf(stdout, "ricorsione sull'intera espressione");
+			else
+				fprintf(stdout, "chiamata a gruppo %d", pTree->u.con.value.iVal);
+		}
+		else if ( pTree->type1 == AST_REL_RECURSE )
+		{
+			fprintf(stdout, "chiamata a gruppo relativo %+d", pTree->u.con.value.iVal);
+		}
+		else if ( pTree->type1 == AST_NAMED_RECURSE )
+		{
+			fprintf(stdout, "chiamata a gruppo \"%s\"", pTree->u.con.value.strVal);
+		}
+		else if ( pTree->type1 == AST_BACKTRACK_VERB )
+		{
+			fprintf(stdout, "controllo backtracking \"%s\"", pTree->u.con.value.strVal);
+		}
+		else if ( pTree->type1 == AST_COND_GROUP_NUM )
+		{
+			fprintf(stdout, "gruppo %d", pTree->u.con.value.iVal);
+		}
+		else if ( pTree->type1 == AST_COND_GROUP_NAME )
+		{
+			fprintf(stdout, "gruppo \"%s\"", pTree->u.con.value.strVal);
+		}
+		else if ( pTree->type1 == AST_COND_RECURSE )
+		{
+			fprintf(stdout, "ricorsione");
+		}
+		else if ( pTree->type1 == AST_COND_NAMED_RECURSE )
+		{
+			fprintf(stdout, "ricorsione gruppo \"%s\"", pTree->u.con.value.strVal);
+		}
+		else if ( pTree->type1 == AST_COND_DEFINE )
+		{
+			fprintf(stdout, "DEFINE");
+		}
 		else if ( pTree->type1 == AST_NAMED_BACKREF )
 		{
 			fprintf(stdout, "riferimento a gruppo \"%s\" /*(lo stesso testo catturato dal gruppo \"%s\")*/",
@@ -620,6 +663,23 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 				printFlagsComment(pTree->u.opr.op[0]->u.con.value.strVal);
 				fprintf(stdout, " (\n");
 				translate(pTree->u.opr.op[1], pParams);
+				fprintf(stdout, "\n) ");
+				return;
+			case AST_ATOMIC_GROUP:
+				fprintf(stdout, "\ngruppo atomico (\n");
+				translate(pTree->u.opr.op[0], pParams);
+				fprintf(stdout, "\n) /*(niente backtracking all'interno)*/ ");
+				return;
+			case AST_CONDITIONAL:
+				fprintf(stdout, "\nse condizione (\n");
+				translate(pTree->u.opr.op[0], pParams);
+				fprintf(stdout, "\n) allora (\n");
+				translate(pTree->u.opr.op[1], pParams);
+				if ( pTree->u.opr.nops == 3 )
+				{
+					fprintf(stdout, "\n) altrimenti (\n");
+					translate(pTree->u.opr.op[2], pParams);
+				}
 				fprintf(stdout, "\n) ");
 				return;
 			case AST_KAPPA:

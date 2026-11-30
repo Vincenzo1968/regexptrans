@@ -45,6 +45,8 @@
 #include <stdlib.h>
 #include <malloc.h>
 #include <string.h>
+#include <ctype.h>
+
 #include "ast.h"
 #include "parser.h"
 
@@ -84,6 +86,56 @@ UTF8_CH {UTF8_2}|{UTF8_3}|{UTF8_4}
 "(?<="				{return T_OPEN_POSITIVE_LOOKBEHIND;}
 "(?<!"				{return T_OPEN_NEGATIVE_LOOKBEHIND;}
 "(?:"				{return T_OPEN_NONCAP_GROUP;}
+"(?>"				{return T_OPEN_ATOMIC_GROUP;}
+"(?R)"				|
+"(?0)"				{yylval->iValue = 0; return T_RECURSE;}
+"(?"[1-9][0-9]*")"	{
+						yylval->iValue = atoi(yytext + 2);
+						return T_RECURSE;
+					}
+"(?"[+-][1-9][0-9]*")"	{
+							yylval->iValue = atoi(yytext + 2);
+							return T_REL_RECURSE;
+						}
+"(?&"[A-Za-z_][A-Za-z0-9_]*")"	{
+									yylval->strValue = dup_slice(yytext, 3, yyleng - 4);
+									return T_NAMED_RECURSE;
+								}
+"(?P>"[A-Za-z_][A-Za-z0-9_]*")"	{
+									yylval->strValue = dup_slice(yytext, 4, yyleng - 5);
+									return T_NAMED_RECURSE;
+								}
+"(?("[1-9][0-9]*")"	{
+						yylval->iValue = atoi(yytext + 3);
+						return T_OPEN_COND_NUM;
+					}
+"(?("<[A-Za-z_][A-Za-z0-9_]*">)"	{
+										yylval->strValue = dup_slice(yytext, 4, yyleng - 6);
+										return T_OPEN_COND_NAME;
+									}
+"(?('"[A-Za-z_][A-Za-z0-9_]*"')"	{
+										yylval->strValue = dup_slice(yytext, 4, yyleng - 6);
+										return T_OPEN_COND_NAME;
+									}
+"(?("(R|0)")"		{return T_OPEN_COND_RECURSE;}
+"(?(R&"[A-Za-z_][A-Za-z0-9_]*")"	{
+										yylval->strValue = dup_slice(yytext, 5, yyleng - 6);
+										return T_OPEN_COND_NAMED_RECURSE;
+									}
+"(?(DEFINE)"		{return T_OPEN_COND_DEFINE;}
+"(?("[A-Za-z_][A-Za-z0-9_]*")"	{
+									yylval->strValue = dup_slice(yytext, 3, yyleng - 4);
+									return T_OPEN_COND_NAME;
+								}
+"(?(?="				{return T_OPEN_COND_POS_LA;}
+"(?(?!"				{return T_OPEN_COND_NEG_LA;}
+"(?(?<="			{return T_OPEN_COND_POS_LB;}
+"(?(?<!"			{return T_OPEN_COND_NEG_LB;}
+"(*"[A-Z]+")"		{
+						yylval->strValue = dup_slice(yytext, 2, yyleng - 3);
+						return T_BACKTRACK_VERB;
+					}
+
 "(?<"[A-Za-z_][A-Za-z0-9_]*">"	{
 									yylval->strValue = dup_slice(yytext, 3, yyleng - 4);
 									return T_OPEN_NAMED_GROUP;
@@ -728,6 +780,11 @@ UTF8_CH {UTF8_2}|{UTF8_3}|{UTF8_4}
 						yyextra->bFirstClass = 0;
 						return T_CHAR;
 					}
+<INITIAL,class>\\c[\x20-\x7e]	{
+									yylval->cValue = (char)toupper((unsigned char)yytext[2]);
+									yyextra->bFirstClass = 0;
+									return T_CONTROL_CHAR;
+								}
 <INITIAL,class>\\.	{
 						switch (yytext[1])
 						{

@@ -99,6 +99,18 @@ yycolumn += yyleng;
 <comment>\n 			{}
 <comment>"*"+"/"		{BEGIN(INITIAL);}
 
+"allora"				{return T_KW_ALLORA;}
+"altrimenti"			{return T_KW_ALTRIMENTI;}
+"atomico"				{return T_KW_ATOMICO;}
+"backtracking"			{return T_KW_BACKTRACKING;}
+"chiamata"				{return T_KW_CHIAMATA;}
+"condizione"			{return T_KW_CONDIZIONE;}
+"DEFINE"				{return T_KW_DEFINE;}
+"espressione"			{return T_KW_ESPRESSIONE;}
+"intera"				{return T_KW_INTERA;}
+"relativo"				{return T_KW_RELATIVO;}
+"ricorsione"			{return T_KW_RICORSIONE;}
+"sull"					{return T_KW_SULL;}
 "alfanumerico"			{return T_KW_ALFANUMERICO;}
 "alfabetico"			{return T_KW_ALFABETICO;}
 "almeno"				{return T_KW_ALMENO;}

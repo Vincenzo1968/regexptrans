@@ -80,6 +80,8 @@ void freeNode(nodeType *p)
 		if ( p->type1 == AST_OCTAL || p->type1 == AST_HEX || p->type1 == AST_UNICODE || p->type1 == AST_UNICODE_SCRIPT || p->type1 == AST_UNICODE_SCRIPT_NEG
 			|| p->type1 == AST_UNICODE_BLOCK || p->type1 == AST_UNICODE_BLOCK_NEG || p->type1 == AST_GROUP_NAME
 			|| p->type1 == AST_NAMED_BACKREF || p->type1 == AST_INLINE_FLAGS
+			|| p->type1 == AST_NAMED_RECURSE || p->type1 == AST_COND_GROUP_NAME
+			|| p->type1 == AST_COND_NAMED_RECURSE || p->type1 == AST_BACKTRACK_VERB
 			)
 			free(p->u.con.value.strVal);
 

@@ -233,6 +233,40 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 				emit_str(pParams, s);
 			}
 		}
+		else if ( pTree->type1 == AST_CONTROL_CHAR )
+		{
+			emit_str(pParams, "\\c");
+			emit_char(pParams, pTree->u.con.value.cVal);
+		}
+		else if ( pTree->type1 == AST_RECURSE )
+		{
+			if ( pTree->u.con.value.iVal == 0 )
+				emit_str(pParams, "(?R)");
+			else
+			{
+				char buf[32];
+				sprintf(buf, "(?%d)", pTree->u.con.value.iVal);
+				emit_str(pParams, buf);
+			}
+		}
+		else if ( pTree->type1 == AST_REL_RECURSE )
+		{
+			char buf[32];
+			sprintf(buf, "(?%+d)", pTree->u.con.value.iVal);
+			emit_str(pParams, buf);
+		}
+		else if ( pTree->type1 == AST_NAMED_RECURSE )
+		{
+			emit_str(pParams, "(?&");
+			emit_str(pParams, pTree->u.con.value.strVal);
+			emit_char(pParams, ')');
+		}
+		else if ( pTree->type1 == AST_BACKTRACK_VERB )
+		{
+			emit_str(pParams, "(*");
+			emit_str(pParams, pTree->u.con.value.strVal);
+			emit_char(pParams, ')');
+		}
 		else if ( pTree->type1 == AST_NAMED_BACKREF )
 		{
 			emit_str(pParams, "\\k<");
@@ -519,6 +553,61 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 				translate(pTree->u.opr.op[1], pParams);
 				emit_char(pParams, ')');
 				return;
+		case AST_ATOMIC_GROUP:
+			emit_str(pParams, "(?>");
+			translate(pTree->u.opr.op[0], pParams);
+			emit_char(pParams, ')');
+			return;
+		case AST_CONDITIONAL:
+			emit_str(pParams, "(?(");
+			{
+				nodeType *c = pTree->u.opr.op[0];
+				if ( c->type == typeCon )
+				{
+					if ( c->type1 == AST_COND_GROUP_NUM )
+					{
+						char buf[32];
+						sprintf(buf, "%d", c->u.con.value.iVal);
+						emit_str(pParams, buf);
+					}
+					else if ( c->type1 == AST_COND_GROUP_NAME )
+					{
+						emit_str(pParams, c->u.con.value.strVal);
+					}
+					else if ( c->type1 == AST_COND_RECURSE )
+					{
+						emit_char(pParams, 'R');
+					}
+					else if ( c->type1 == AST_COND_NAMED_RECURSE )
+					{
+						emit_str(pParams, "R&");
+						emit_str(pParams, c->u.con.value.strVal);
+					}
+					else if ( c->type1 == AST_COND_DEFINE )
+					{
+						emit_str(pParams, "DEFINE");
+					}
+					emit_char(pParams, ')');
+				}
+				else
+				{
+					/* lookaround: emette (?=... ) e salta "(?" iniziale per evitare (?((?=...))) */
+					if ( c->u.opr.oper == AST_POSITIVE_LOOKAHEAD ) emit_str(pParams, "?=");
+					else if ( c->u.opr.oper == AST_NEGATIVE_LOOKAHEAD ) emit_str(pParams, "?!");
+					else if ( c->u.opr.oper == AST_POSITIVE_LOOKBEHIND ) emit_str(pParams, "?<=");
+					else if ( c->u.opr.oper == AST_NEGATIVE_LOOKBEHIND ) emit_str(pParams, "?<!");
+					translate(c->u.opr.op[0], pParams);
+					emit_char(pParams, ')');
+				}
+			}
+			translate(pTree->u.opr.op[1], pParams);
+			if ( pTree->u.opr.nops == 3 )
+			{
+				emit_char(pParams, '|');
+				translate(pTree->u.opr.op[2], pParams);
+			}
+			emit_char(pParams, ')');
+			return;
 		case AST_KAPPA:
 			translate(pTree->u.opr.op[0], pParams);
 			emit_str(pParams, "\\K");
