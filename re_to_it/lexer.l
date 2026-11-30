@@ -480,8 +480,13 @@ UTF8_CH {UTF8_2}|{UTF8_3}|{UTF8_4}
 <uni,unineg>\{I(n|s)[[:alnum:]_-]+\}	{
 											HashTable *pDati = NULL;
 											char myBlock[256];
-											strcpy(myBlock, &yytext[1]);
-											myBlock[strlen(myBlock) - 1] = '\0';
+											
+											int copyLen = yyleng - 2;
+											if ( copyLen >= (int)sizeof(myBlock) )
+												copyLen = (int)sizeof(myBlock) - 1;
+											memcpy(myBlock, &yytext[1], copyLen);
+											myBlock[copyLen] = '\0';
+
 											yylval->strValue = (char*)malloc(sizeof(char)*strlen(myBlock)+1);
 											strcpy(yylval->strValue, myBlock);											
 											yyextra->bFirstClass = 0;
@@ -516,8 +521,13 @@ UTF8_CH {UTF8_2}|{UTF8_3}|{UTF8_4}
 <uni,unineg>\{[A-Z][[:alpha:]_]+\}		{
 											HashTable *pDati = NULL;
 											char myScript[256];
-											strcpy(myScript, &yytext[1]);
-											myScript[strlen(myScript) - 1] = '\0';
+											
+											int copyLen = yyleng - 2;
+											if ( copyLen >= (int)sizeof(myScript) )
+												copyLen = (int)sizeof(myScript) - 1;
+											memcpy(myScript, &yytext[1], copyLen);
+											myScript[copyLen] = '\0';
+																					
 											yylval->strValue = (char*)malloc(sizeof(char)*strlen(myScript)+1);
 											strcpy(yylval->strValue, myScript);
 											yyextra->bFirstClass = 0;

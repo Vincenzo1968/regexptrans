@@ -56,6 +56,8 @@ static uint32_t utf8_to_cp(const char *s)
 	nodeType *nPtr;
 };
 
+%destructor { freeNode($$); } <nPtr>
+%destructor { free($$); } <strValue>
 
 %token T_OR T_PLUS T_STAR T_QUESTION T_RANGE T_LPAREN T_RPAREN T_BEGIN_NEG_SET T_BEGIN_POS_SET T_END_SET T_ANY T_UNICODE_ANY T_LBRACE T_RBRACE T_COMMA
 %token T_OPEN_POSITIVE_LOOKAHEAD T_OPEN_NEGATIVE_LOOKAHEAD T_OPEN_POSITIVE_LOOKBEHIND T_OPEN_NEGATIVE_LOOKBEHIND
@@ -83,7 +85,7 @@ static uint32_t utf8_to_cp(const char *s)
 
 %%
 
-goal:			re { *pTree = $1; }
+goal:			re { *pTree = $1; $$ = NULL; }
 				;
 
 re:
@@ -210,9 +212,10 @@ reprange:
 					if ( $3 > $5 )
 					{
 						char szError[1024];
-						sprintf(szError, "ripetizioni invertite: %d > %d.\n", $3, $5);
+						snprintf(szError, sizeof(szError), "ripetizioni invertite: %d > %d.\n", $3, $5);
 						yyerror(&@5, scanner, pTree, szInput, countGroups, szError);
-						return 1;
+						freeNode($1);
+						YYABORT;
 					}
 					val1.iVal = $3;
 					val2.iVal = $5;
@@ -227,9 +230,10 @@ reprange:
 					if ( $3 > $5 )
 					{
 						char szError[1024];
-						sprintf(szError, "ripetizioni invertite: %d > %d.\n", $3, $5);
+						snprintf(szError, sizeof(szError), "ripetizioni invertite: %d > %d.\n", $3, $5);
 						yyerror(&@5, scanner, pTree, szInput, countGroups, szError);
-						return 1;
+						freeNode($1);
+						YYABORT;
 					}
 					val1.iVal = $3;
 					val2.iVal = $5;
@@ -244,9 +248,10 @@ reprange:
 					if ( $3 > $5 )
 					{
 						char szError[1024];
-						sprintf(szError, "ripetizioni invertite: %d > %d.\n", $3, $5);
+						snprintf(szError, sizeof(szError), "ripetizioni invertite: %d > %d.\n", $3, $5);
 						yyerror(&@5, scanner, pTree, szInput, countGroups, szError);
-						return 1;
+						freeNode($1);
+						YYABORT;
 					}
 					val1.iVal = $3;
 					val2.iVal = $5;
@@ -419,10 +424,11 @@ unicode_prop:
 				| T_UNICODE_START T_UNICODE_INVALID
 				{
 					char szError[1024];
-					sprintf(szError, "riferimento a carattere unicode '%s' non valido.\n", $2);
+					snprintf(szError, sizeof(szError), "riferimento a carattere unicode '%s' non valido.\n", $2);
 					yyerror(&@2, scanner, pTree, szInput, countGroups, szError);
 					free($2);
-					return 1;
+					$$ = NULL;
+					YYABORT;
 				}								
 				;				
 
@@ -456,11 +462,12 @@ unicode_prop_neg:
 				| T_UNICODE_START_NEG T_UNICODE_INVALID
 				{
 					char szError[1024];
-					sprintf(szError, "riferimento a carattere unicode '%s' non valido.\n", $2);
+					snprintf(szError, sizeof(szError), "riferimento a carattere unicode '%s' non valido.\n", $2);
 					yyerror(&@2, scanner, pTree, szInput, countGroups, szError);
 					free($2);
-					return 1;
-				}								
+					$$ = NULL;
+					YYABORT;
+				}					
 				;				
 				
 backref:
@@ -471,9 +478,9 @@ backref:
 					if ($1 > *countGroups )
 					{
 						char szError[1024];
-						sprintf(szError, "backreference: riferimento a gruppo %d non valido. Ci sono soltanto %d gruppi.\n", $1, *countGroups);
+						snprintf(szError, sizeof(szError), "backreference: riferimento a gruppo %d non valido. Ci sono soltanto %d gruppi.\n", $1, *countGroups);
 						yyerror(&@1, scanner, pTree, szInput, countGroups, szError);
-						return 1;
+						YYABORT;
 					}
 					$$ = con(AST_BACKREF, val);
 				}				
@@ -579,18 +586,20 @@ char:
 				| T_POSIX_UNKNOWN
 				{					
 					char szError[1024];
-					sprintf(szError, "classe di caratteri posix '%s' non valida.\n", $1);
+					snprintf(szError, sizeof(szError), "classe di caratteri posix '%s' non valida.\n", $1);
 					yyerror(&@1, scanner, pTree, szInput, countGroups, szError);
 					free($1);
-					return 1;
+					$$ = NULL;
+					YYABORT;
 				}								
 				| T_POSIX_OUT
 				{					
 					char szError[1024];
-					sprintf(szError, "classe di caratteri posix '%s' non valida al di fuori di [].\n", $1);
+					snprintf(szError, sizeof(szError), "classe di caratteri posix '%s' non valida al di fuori di [].\n", $1);
 					yyerror(&@1, scanner, pTree, szInput, countGroups, szError);
 					free($1);
-					return 1;
+					$$ = NULL;
+					YYABORT;
 				}												
 				;
 				
@@ -689,10 +698,12 @@ range:
 						 && utf8_to_cp($1->u.con.value.utf8Val) > utf8_to_cp($3->u.con.value.utf8Val) )
 					{
 						char szError[1024];
-						sprintf(szError, "range invertito: '%s' > '%s'.\n",
+						snprintf(szError, sizeof(szError), "range invertito: '%s' > '%s'.\n",
 								$1->u.con.value.utf8Val, $3->u.con.value.utf8Val);
 						yyerror(&@2, scanner, pTree, szInput, countGroups, szError);
-						return 1;
+						freeNode($1);
+						freeNode($3);
+						YYABORT;
 					}
 					$$ = opr(AST_RANGE, 2, $1, $3);
 				}
@@ -732,11 +743,11 @@ void yyerror(YYLTYPE *locp, void *scanner, nodeType **pTree, char const *szInput
 	UNUSED(pTree);
 	UNUSED(countGroups);
 	
-    fprintf(stdout, "Errore colonne %d:%d -> %s\n", locp->first_column, locp->last_column, msg);
-    fprintf(stdout, "%s\n", szInput);
+    fprintf(stderr, "Errore colonne %d:%d -> %s\n", locp->first_column, locp->last_column, msg);
+    fprintf(stderr, "%s\n", szInput);
     for(i = 0; i < locp->first_column; i++)
-		fprintf(stdout, " ");
+		fprintf(stderr, " ");
 	for(i = 0; i <= (locp->last_column - locp->first_column); i++)
-		fprintf(stdout, "^");
-	fprintf(stdout, "\n");
+		fprintf(stderr, "^");
+	fprintf(stderr, "\n");
 }

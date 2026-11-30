@@ -45,6 +45,9 @@ void yyerror(YYLTYPE *locp, void *scanner, nodeType **pTree, char const *szInput
     nodeType *nPtr;
 };
 
+%destructor { freeNode($$); } <nPtr>
+%destructor { free($$); } <strValue>
+
 %token T_KW_OPPURE T_KW_SEGUITO T_KW_PRECEDUTO T_KW_DA T_KW_DEL T_KW_A T_KW_AL T_KW_DI T_KW_ZERO T_KW_O T_KW_PIU T_KW_UNO T_KW_UNA 
 %token T_KW_UN T_KW_SE T_KW_E T_KW_SOLO T_KW_NON T_KW_BACKSPACE
 %token T_KW_RIPETIZIONI T_KW_ALMENO T_KW_RILUTTANTE T_KW_POSSESSIVO T_KW_UNKNOWN T_KW_CARATTERE T_KW_CARATTERI
@@ -90,7 +93,7 @@ void yyerror(YYLTYPE *locp, void *scanner, nodeType **pTree, char const *szInput
 
 %%
 
-goal:			re { *pTree = $1; }
+goal:			re { *pTree = $1; $$ = NULL; }
 				;
 
 re:
@@ -901,9 +904,10 @@ unicode_prop:
 				| T_UNICODE_START T_UNICODE_INVALID
 				{
 					char szError[1024];
-					sprintf(szError, "riferimento a carattere unicode '%s' non valido.\n", $2);
+					snprintf(szError, sizeof(szError), "riferimento a carattere unicode '%s' non valido.\n", $2);
 					yyerror(&@2, scanner, pTree, szInput, countGroups, szError);
-					free($2);
+					$$ = NULL;
+					YYABORT;
 					return 1;
 				}
 				*/
@@ -917,9 +921,9 @@ backref:
 					if ($2 > *countGroups )
 					{
 						char szError[1024];
-						sprintf(szError, "backreference: riferimento a gruppo %d non valido. Ci sono soltanto %d gruppi.\n", $2, *countGroups);
+						snprintf(szError, sizeof(szError), "backreference: riferimento a gruppo %d non valido. Ci sono soltanto %d gruppi.\n", $2, *countGroups);
 						yyerror(&@2, scanner, pTree, szInput, countGroups, szError);
-						return 1;
+						YYABORT;
 					}
 					$$ = con(AST_BACKREF, val);
 				}				
@@ -1221,17 +1225,19 @@ posix_char:
 				| T_POSIX_UNKNOWN
 				{					
 					char szError[1024];
-					sprintf(szError, "classe di caratteri posix '%s' non valida.\n", $1);
+					snprintf(szError, sizeof(szError), "classe di caratteri posix '%s' non valida.\n", $1);
 					yyerror(&@1, scanner, pTree, szInput, countGroups, szError);
-					free($1);
+					$$ = NULL;
+					YYABORT;
 					return 1;
 				}								
 				| T_POSIX_OUT
 				{					
 					char szError[1024];
-					sprintf(szError, "classe di caratteri posix '%s' non valida al di fuori di [].\n", $1);
+					snprintf(szError, sizeof(szError), "classe di caratteri posix '%s' non valida al di fuori di [].\n", $1);
 					yyerror(&@1, scanner, pTree, szInput, countGroups, szError);
-					free($1);
+					$$ = NULL;
+					YYABORT;
 					return 1;
 				}
 				*/											
@@ -1253,10 +1259,11 @@ octal:
 					if ( strtol($7, NULL, 8) > 0377 )
 					{
 						char szError[1024];
-						sprintf(szError, "codice ottale non valido '%s'.\n", $7);
+						snprintf(szError, sizeof(szError), "codice ottale non valido '%s'.\n", $7);
 						yyerror(&@7, scanner, pTree, szInput, countGroups, szError);
 						free($7);
-						return 1;
+						$$ = NULL;
+						YYABORT;
 					}
 					val.strVal = $7;
 					$$ = con(AST_OCTAL, val);
@@ -1287,9 +1294,10 @@ unicode:
 					if ( len > 4 )
 					{
 						char szError[1024];
-						sprintf(szError, "codice unicode non valido '%s'. Deve essere formato da 4 cifre esadecimali.\n", $7);
+						snprintf(szError, sizeof(szError), "codice unicode non valido '%s'. Deve essere formato da 4 cifre esadecimali.\n", $7);
 						yyerror(&@7, scanner, pTree, szInput, countGroups, szError);
-						return 1;
+						free($7);
+						YYABORT;
 					}					
 					
 					val.strVal = malloc(sizeof(char) * (len + 1));
@@ -1404,18 +1412,18 @@ void yyerror(YYLTYPE *locp, void *scanner, nodeType **pTree, char const *szInput
 	}
 	*/
 	
-    fprintf(stdout, "Errore linea %d colonne %d:%d -> %s\n", locp->first_line, locp->first_column, locp->last_column, msg);	
+    fprintf(stderr, "Errore linea %d colonne %d:%d -> %s\n", locp->first_line, locp->first_column, locp->last_column, msg);	
 	
 	szLine = readLine(szInput, locp->first_line);
 	if ( !szLine )
 		return;
 	
-    fprintf(stdout, "%s\n", szLine);
+    fprintf(stderr, "%s\n", szLine);
     for(i = 0; i < locp->first_column - 1; i++)
-		fprintf(stdout, " ");
+		fprintf(stderr, " ");
 	for(i = 0; i <= (locp->last_column - locp->first_column); i++)
-		fprintf(stdout, "^");
-	fprintf(stdout, "\n");
+		fprintf(stderr, "^");
+	fprintf(stderr, "\n");
 	
 	free(szLine);
 }

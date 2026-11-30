@@ -1510,91 +1510,76 @@ char* prescan(char const *s, char const *szExeName, int *bBegin, int *bEnd)
 	return retString;	
 }
 
-/*
-http://sourceforge.net/p/flex/bugs/140/
-*/
-
 char* readLine(char const *szFileName, int lineNum)
-{	
-	char *retValue = NULL;
+{
 	FILE *fp = NULL;
-	unsigned char *myBlock = NULL;
-	int index1 = 0;
-	int index2 = 0;
-	int blockLen = 0;
-	int currLineNum = 1;
-	unsigned char c;
-	int i;
-	int currIndex;
-	int len;
-				
-	myBlock = (unsigned char *)malloc(sizeof(unsigned char) * BLOCK_SIZE);
-	if ( !myBlock )
-	{
-		fprintf(stderr, "Memoria insufficiente.\n");
+	char *line = NULL;
+	size_t cap = 256;
+	size_t len = 0;
+	int currLine = 1;
+	int ch;
+
+	if ( lineNum < 1 )
 		return NULL;
-	}
-		
+
 	fp = fopen(szFileName, "rb");
 	if ( fp == NULL )
 	{
 		fprintf(stderr, "Errore nell'apertura del file '%s'.\n", szFileName);
-		free(myBlock);
 		return NULL;
 	}
-			
-	i = 0;	
-	currIndex = 0;
-	while ( (blockLen = fread(myBlock, 1, BLOCK_SIZE, fp)) )
+
+	while ( currLine < lineNum && (ch = fgetc(fp)) != EOF )
 	{
-		while ( i < blockLen )
-		{
-			c = myBlock[i];
-			if ( c == '\n' )
-			{
-				if ( lineNum == currLineNum )
-				{
-					index2 = currIndex;
-					goto etic;				
-				}				
-				index1 = currIndex + 1;
-				currLineNum++;
-			}
-			i++;
-			currIndex++;
-		}
+		if ( ch == '\n' )
+			currLine++;
 	}
-	
-etic:
-	len = index2 - index1;
-	retValue = (char*)malloc(sizeof(char) * len + 1);
-	if ( !retValue )
+
+	if ( currLine != lineNum )
+	{
+		fclose(fp);
+		return NULL;
+	}
+
+	line = (char*)malloc(cap);
+	if ( !line )
 	{
 		fprintf(stderr, "Memoria insufficiente.\n");
-		free(myBlock);
 		fclose(fp);
-		return NULL;		
+		return NULL;
 	}
-	fseek(fp, index1, SEEK_SET);
-	blockLen = fread(retValue, len, 1, fp);
-	if ( blockLen != 1 )
+
+	while ( (ch = fgetc(fp)) != EOF && ch != '\n' )
 	{
-		fprintf(stderr, "Errore nella lettura della linea %d nel file '%s'.\n", lineNum, szFileName);
-		free(retValue);
-		retValue = NULL;
+		if ( ch == '\r' )
+			continue;
+		if ( len + 1 >= cap )
+		{
+			char *tmp;
+			cap *= 2;
+			tmp = (char*)realloc(line, cap);
+			if ( !tmp )
+			{
+				fprintf(stderr, "Memoria insufficiente.\n");
+				free(line);
+				fclose(fp);
+				return NULL;
+			}
+			line = tmp;
+		}
+		line[len++] = (char)ch;
 	}
-								
-	free(myBlock);
-			
+
+	line[len] = '\0';
 	fclose(fp);
-					
-	return retValue;
+	return line;
 }
 
 int main ( int argc, char * argv[] )
 {
 	FILE *in = NULL;
-	yyscan_t scanner;
+	yyscan_t scanner = NULL;
+
 	nodeType *pTree = NULL;
 	MyLexParam lexParam;
 	TranslateParams tParams;
@@ -1604,25 +1589,28 @@ int main ( int argc, char * argv[] )
 	int i;
 	
 	int exitCode = EXIT_SUCCESS;
+
+	lexParam.pHT_UnicodeScripts = NULL;
+	lexParam.pHT_UnicodeBlocks = NULL;	
 	
 	if ( argc != 2 )
 	{
 		fprintf(stderr, "Uso: %s nomefile\n", argv[0]);
-		return -1;
+		return EXIT_FAILURE;
 	}
 	
 	in = fopen(argv[1], "r");
 	if ( in == NULL )
 	{
 		printf("Errore nell'apertura del file '%s'\n", argv[1]);
-		return -1;
+		return EXIT_FAILURE;
 	}		
 	
 	lexParam.pHT_UnicodeScripts = (HashTable**)malloc(sizeof(HashTable*) * HT_SIZE);
 	if ( !lexParam.pHT_UnicodeScripts )
 	{
 		fprintf(stderr, "Impossibile creare l'hashtable per unicode scripts.\n");
-		return -1;		
+		return EXIT_FAILURE;		
 	}
 	for (i = 0; i < HT_SIZE; i++)
 	{
@@ -1633,7 +1621,7 @@ int main ( int argc, char * argv[] )
 	if ( !lexParam.pHT_UnicodeBlocks )
 	{
 		fprintf(stderr, "Impossibile creare l'hashtable per unicode blocks.\n");
-		return -1;		
+		return EXIT_FAILURE;		
 	}
 	for (i = 0; i < HT_SIZE; i++)
 	{
@@ -1690,11 +1678,15 @@ uscita:
 
 	fclose(in);
 	
-	htFree(lexParam.pHT_UnicodeScripts);
-	htFree(lexParam.pHT_UnicodeBlocks);
+	if ( NULL != lexParam.pHT_UnicodeScripts )
+		htFree(lexParam.pHT_UnicodeScripts);
+		
+	if ( NULL != lexParam.pHT_UnicodeBlocks )
+		htFree(lexParam.pHT_UnicodeBlocks);
 	
-	yylex_destroy(scanner);
-	
+	if ( scanner )
+		yylex_destroy(scanner);
+		
 	freeNode(pTree);
 		
 	return exitCode;
@@ -1714,14 +1706,14 @@ int main ( int argc, char * argv[] )
 	if ( argc != 2 )
 	{
 		fprintf(stderr, "Uso: %s regexp\n", argv[0]);
-		return -1;
+		return EXIT_FAILURE;
 	}
 	
 	in = fopen(argv[1], "r");
 	if ( in == NULL )
 	{
 		printf("Errore nell'apertura del file '%s'\n", argv[1]);
-		return -1;
+		return EXIT_FAILURE;
 	}
 	
 	lexParam.bFirstClass = 1;

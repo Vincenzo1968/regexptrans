@@ -1614,13 +1614,9 @@ static nodeType* extractAnchor(nodeType *pTree, int anchorType, int side, int *b
 	return pTree;
 }
 
-/*
-http://sourceforge.net/p/flex/bugs/140/
-*/
-
 int main ( int argc, char * argv[] )
 {
-	yyscan_t scanner;
+	yyscan_t scanner = NULL;
 	nodeType *pTree = NULL;
 	MyLexParam lexParam;
 	TranslateParams tParams;
@@ -1634,17 +1630,32 @@ int main ( int argc, char * argv[] )
 	
 	int exitCode = EXIT_SUCCESS;
 	
+	lexParam.pHT_UnicodeScripts = NULL;
+	lexParam.pHT_UnicodeBlocks = NULL;
+	
 	if ( argc != 2 )
 	{
 		fprintf(stderr, "Uso: %s regexp\n", argv[0]);
-		return -1;
+		return EXIT_FAILURE;
+	}
+	
+	strNew = prescan(argv[1], argv[0]);
+	if ( strNew == NULL )
+		return EXIT_FAILURE;
+
+	if ( strcmp(argv[1], "^$") == 0 )
+	{
+		fprintf(stdout, "\n# L'espressione regolare '%s' si legge:\n\n", argv[1]);
+		fprintf(stdout, "linea /*(o stringa)*/ vuota\n\n");
+		free(strNew);
+		return 0;
 	}
 	
 	lexParam.pHT_UnicodeScripts = (HashTable**)malloc(sizeof(HashTable*) * HT_SIZE);
 	if ( !lexParam.pHT_UnicodeScripts )
 	{
 		fprintf(stderr, "Impossibile creare l'hashtable per unicode scripts.\n");
-		return -1;		
+		return EXIT_FAILURE;		
 	}
 	for (i = 0; i < HT_SIZE; i++)
 	{
@@ -1655,25 +1666,13 @@ int main ( int argc, char * argv[] )
 	if ( !lexParam.pHT_UnicodeBlocks )
 	{
 		fprintf(stderr, "Impossibile creare l'hashtable per unicode blocks.\n");
-		return -1;		
+		return EXIT_FAILURE;		
 	}
 	for (i = 0; i < HT_SIZE; i++)
 	{
 		lexParam.pHT_UnicodeBlocks[i] = NULL;
 	}
-					
-	strNew = prescan(argv[1], argv[0]);
-	if ( strNew == NULL )
-		return -1;
-			
-	if ( strcmp(argv[1], "^$") == 0 )
-	{
-		fprintf(stdout, "\n# L'espressione regolare '%s' si legge:\n\n", argv[1]);
-		fprintf(stdout, "linea /*(o stringa)*/ vuota\n\n");
-		return 0;
-	}
-	
-	
+						
 	ret = initUnicodeScriptsTable(lexParam.pHT_UnicodeScripts);
 	if ( ret != 1 )
 		goto uscita;	
@@ -1685,7 +1684,11 @@ int main ( int argc, char * argv[] )
 	lexParam.bFirstClass = 1;
 			
 	yylex_init_extra(&lexParam, &scanner);
+	
 	yy_scan_string(strNew, scanner);
+	
+	yyset_lineno(1, scanner);
+	yyset_column(0, scanner);
 	
 	initTranslateParams(&tParams);
 	tParams.pHT_UnicodeBlocks = lexParam.pHT_UnicodeBlocks;
@@ -1722,12 +1725,16 @@ int main ( int argc, char * argv[] )
 	fprintf(stdout, "\n");
 	
 uscita:
-	
-	htFree(lexParam.pHT_UnicodeScripts);
-	htFree(lexParam.pHT_UnicodeBlocks);
-	
-	yylex_destroy(scanner);
-	
+
+	if ( lexParam.pHT_UnicodeScripts )
+		htFree(lexParam.pHT_UnicodeScripts);
+		
+	if ( lexParam.pHT_UnicodeBlocks )
+		htFree(lexParam.pHT_UnicodeBlocks);
+		
+	if ( scanner )
+		yylex_destroy(scanner);
+		
 	freeNode(pTree);
 	
 	free(strNew);
@@ -1749,14 +1756,14 @@ int main ( int argc, char * argv[] )
 	if ( argc != 2 )
 	{
 		fprintf(stderr, "Uso: %s regexp\n", argv[0]);
-		return -1;
+		return EXIT_FAILURE;
 	}
 	
 	in = fopen(argv[1], "r");
 	if ( in == NULL )
 	{
 		printf("Errore nell'apertura del file '%s'\n", argv[1]);
-		return -1;
+		return EXIT_FAILURE;
 	}
 	
 	lexParam.bFirstClass = 1;

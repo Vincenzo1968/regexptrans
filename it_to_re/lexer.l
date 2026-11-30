@@ -292,39 +292,47 @@ yycolumn += yyleng;
 I(n|s)[[:alnum:]_-]+	{
 							HashTable *pDati = NULL;
 							char myBlock[256];
-							
-							strncpy(myBlock, yytext, sizeof(myBlock) - 1);
-							myBlock[sizeof(myBlock) - 1] = '\0';
-
-							yylval->strValue = (char*)malloc(sizeof(char)*strlen(myBlock)+1);
-							strcpy(yylval->strValue, myBlock);											
+							int copyLen = yyleng;
+							if ( copyLen >= (int)sizeof(myBlock) )
+								copyLen = (int)sizeof(myBlock) - 1;
+							memcpy(myBlock, yytext, copyLen);
+							myBlock[copyLen] = '\0';
 							yyextra->bFirstClass = 0;
-											
+
 							if ( htFind(yyextra->pHT_UnicodeBlocks, myBlock, &pDati) != -1 )
+							{
+								yylval->strValue = (char*)malloc(strlen(myBlock) + 1);
+								strcpy(yylval->strValue, myBlock);
 								return T_UNICODE_BLOCK;
+							}
 							else if ( htFind(yyextra->pHT_UnicodeScripts, myBlock, &pDati) != -1 )
+							{
+								yylval->strValue = (char*)malloc(strlen(myBlock) + 1);
+								strcpy(yylval->strValue, myBlock);
 								return T_UNICODE_SCRIPT;
+							}
 							else
 								return T_KW_UNKNOWN;
 						}
-
 [A-Z][[:alpha:]_]+		{
 							HashTable *pDati = NULL;
 							char myScript[256];
-														
-							strncpy(myScript, yytext, sizeof(myScript) - 1);
-							myScript[sizeof(myScript) - 1] = '\0';
-							
-							yylval->strValue = (char*)malloc(sizeof(char)*strlen(myScript)+1);
-							strcpy(yylval->strValue, myScript);
+							int copyLen = yyleng;
+							if ( copyLen >= (int)sizeof(myScript) )
+								copyLen = (int)sizeof(myScript) - 1;
+							memcpy(myScript, yytext, copyLen);
+							myScript[copyLen] = '\0';
 							yyextra->bFirstClass = 0;
-											
+
 							if ( htFind(yyextra->pHT_UnicodeScripts, myScript, &pDati) != -1 )
+							{
+								yylval->strValue = (char*)malloc(strlen(myScript) + 1);
+								strcpy(yylval->strValue, myScript);
 								return T_UNICODE_SCRIPT;
+							}
 							else
 								return T_KW_UNKNOWN;
-						}				
-
+						}
 [A-Za-z_]+				{
 							return T_KW_UNKNOWN;
 						}				
@@ -367,10 +375,12 @@ I(n|s)[[:alnum:]_-]+	{
 							yyextra->szString[0] = '\0';
 						}
 <string>"\\\""			{
-							yyextra->szString[yyextra->indexString++] = '"';
-						}					
+							if ( yyextra->indexString < (int)sizeof(yyextra->szString) - 1 )
+								yyextra->szString[yyextra->indexString++] = '"';
+						}
 <string>"\\\\"			{
-							yyextra->szString[yyextra->indexString++] = '\\';
+							if ( yyextra->indexString < (int)sizeof(yyextra->szString) - 1 )
+								yyextra->szString[yyextra->indexString++] = '\\';
 						}
 <string>"\""			{
 							BEGIN(INITIAL);
@@ -387,8 +397,9 @@ I(n|s)[[:alnum:]_-]+	{
 							return T_STRING;
 						}
 <string>.				{
-							yyextra->szString[yyextra->indexString++] = yytext[0];
-						}					
+							if ( yyextra->indexString < (int)sizeof(yyextra->szString) - 1 )
+								yyextra->szString[yyextra->indexString++] = yytext[0];
+						}				
 
 %%
 
