@@ -1,0 +1,4 @@
+AM_CFLAGS = -Wall -W -pedantic -O3
+
+noinst_LIBRARIES = libcommon.a
+libcommon_a_SOURCES = symtab.c symtab.h unicode_tables.c unicode_tables.h

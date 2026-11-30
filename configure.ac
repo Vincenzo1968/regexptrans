@@ -13,6 +13,8 @@ AM_MAINTAINER_MODE
 
 # Checks for programs.
 AC_PROG_CC
+m4_ifdef([AM_PROG_AR], [AM_PROG_AR])
+AC_PROG_RANLIB
 AC_PROG_YACC
 AC_PROG_LEX([noyywrap])
 
@@ -28,5 +30,5 @@ AC_TYPE_SIZE_T
 AC_FUNC_MALLOC
 AC_FUNC_REALLOC
 
-AC_CONFIG_FILES([Makefile it_to_re/Makefile re_to_it/Makefile])
+AC_CONFIG_FILES([Makefile common/Makefile it_to_re/Makefile re_to_it/Makefile])
 AC_OUTPUT

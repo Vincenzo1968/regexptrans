@@ -1,15 +1,16 @@
-AM_CFLAGS=-Wall -W -pedantic -O3
-AM_YACC=bison
+AM_CFLAGS = -Wall -W -pedantic -O3
+AM_CPPFLAGS = -I$(top_srcdir)/common
+AM_YACC = bison
 
 bin_PROGRAMS = ittore
 BUILT_SOURCES = parser.c parser.h lexer.c lexer.h
 AM_YFLAGS = -vd -o parser.c
 AM_LFLAGS = -f -L -Ca
-ittore_SOURCES = symtab.c ast.c parser.y lexer.l main.c
+ittore_SOURCES = ast.c parser.y lexer.l main.c
+ittore_LDADD = $(top_builddir)/common/libcommon.a
 
 lexer.c lexer.h: lexer.l
 	flex -f -L -Ca lexer.l
 
 parser.c parser.h: parser.y
 	bison -vd -o parser.c parser.y
-
