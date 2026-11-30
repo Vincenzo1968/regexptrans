@@ -16,6 +16,9 @@ regexes=(
   '(a|b)\1' '(a)(b)\2'
   'a{0,}' 'a{0,}?b'
   'a\\b' 'a\\' 'a"b' '[a\]]' '[a\-c]' '[\^a]' '[\\a]'
+  '\p{L}' '\P{Nd}' '[\p{Lm}\p{Z}]' '\p{Zs}\p{Me}'
+  '\p{Hebrew}\p{Hiragana}' '\p{Inherited}' '\p{InGujarati}' '[\p{InCyrillic}]'
+  '\ba\B' '\<a\>' 'a*+b'
 )
 
 for r in "${regexes[@]}"; do

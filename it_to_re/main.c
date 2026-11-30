@@ -130,7 +130,10 @@ int initUnicodeScriptsTable(HashTable **pHashTable)
 	ret = htInsert(pHashTable, "Hanunoo", "", "");
 	if ( !ret )
 		return ret;	
-	ret = htInsert(pHashTable, "Hebrew, Hiragana", "", "");
+	ret = htInsert(pHashTable, "Hebrew", "", "");
+	if ( !ret )
+		return ret;
+	ret = htInsert(pHashTable, "Hiragana", "", "");
 	if ( !ret )
 		return ret;	
 	ret = htInsert(pHashTable, "Imperial_Aramaic", "", "");
@@ -333,13 +336,19 @@ int initUnicodeBlocksTable(HashTable **pHashTable)
 	ret = htInsert(pHashTable, "InSpacing_Modifier_Letters", "U+02B0", "U+02FF");
 	if ( !ret )
 		return ret;	
-	ret = htInsert(pHashTable, "InCombining_Diacritical_Marks", " U+0300", "U+036F");
+	ret = htInsert(pHashTable, "InCombining_Diacritical_Marks", "U+0300", "U+036F");
 	if ( !ret )
 		return ret;	
 	ret = htInsert(pHashTable, "InGreek_and_Coptic", "U+0370", "U+03FF");
 	if ( !ret )
 		return ret;	
-	ret = htInsert(pHashTable, "InCyrillic", "U+0500", "U+052F");
+	ret = htInsert(pHashTable, "InCyrillic", "U+0400", "U+04FF");
+	if ( !ret )
+		return ret;
+	ret = htInsert(pHashTable, "InCyrillic_Supplement", "U+0500", "U+052F");
+	if ( !ret )
+		return ret;
+	ret = htInsert(pHashTable, "InCyrillic_Supplementary", "U+0500", "U+052F");
 	if ( !ret )
 		return ret;	
 	ret = htInsert(pHashTable, "InArmenian", "U+0530", "U+058F");
@@ -351,34 +360,34 @@ int initUnicodeBlocksTable(HashTable **pHashTable)
 	ret = htInsert(pHashTable, "InArabic", "U+0600", "U+06FF");
 	if ( !ret )
 		return ret;	
-	ret = htInsert(pHashTable, "InSyriac", " U+0700", "U+074F");
+	ret = htInsert(pHashTable, "InSyriac", "U+0700", "U+074F");
 	if ( !ret )
 		return ret;	
 	ret = htInsert(pHashTable, "InThaana", "U+0780", "U+07BF");
 	if ( !ret )
 		return ret;	
-	ret = htInsert(pHashTable, "InDevanagari", " U+0900", "U+097F");
+	ret = htInsert(pHashTable, "InDevanagari", "U+0900", "U+097F");
 	if ( !ret )
 		return ret;	
-	ret = htInsert(pHashTable, "InBengali", "U+0980", "U+09FF ");
+	ret = htInsert(pHashTable, "InBengali", "U+0980", "U+09FF");
 	if ( !ret )
 		return ret;	
 	ret = htInsert(pHashTable, "InGurmukhi", "U+0A00", "U+0A7F");
 	if ( !ret )
 		return ret;	
-	ret = htInsert(pHashTable, "InGujarati}", "U+0A80", "U+0AFF");
+	ret = htInsert(pHashTable, "InGujarati", "U+0A80", "U+0AFF");
 	if ( !ret )
 		return ret;	
 	ret = htInsert(pHashTable, "InOriya", "U+0B00", "U+0B7F");
 	if ( !ret )
 		return ret;	
-	ret = htInsert(pHashTable, "InTamil", "U+0B80", "U+0BFF ");
+	ret = htInsert(pHashTable, "InTamil", "U+0B80", "U+0BFF");
 	if ( !ret )
 		return ret;	
 	ret = htInsert(pHashTable, "InTelugu", "U+0C00", "U+0C7F");
 	if ( !ret )
 		return ret;	
-	ret = htInsert(pHashTable, "InKannada", " U+0C80", "U+0CFF");
+	ret = htInsert(pHashTable, "InKannada", "U+0C80", "U+0CFF");
 	if ( !ret )
 		return ret;	
 	ret = htInsert(pHashTable, "InMalayalam", "U+0D00", "U+0D7F");
@@ -396,10 +405,10 @@ int initUnicodeBlocksTable(HashTable **pHashTable)
 	ret = htInsert(pHashTable, "InTibetan", "U+0F00", "U+0FFF");
 	if ( !ret )
 		return ret;	
-	ret = htInsert(pHashTable, "InMyanmar", " U+1000", "U+109F");
+	ret = htInsert(pHashTable, "InMyanmar", "U+1000", "U+109F");
 	if ( !ret )
 		return ret;	
-	ret = htInsert(pHashTable, "InGeorgian", " U+10A0", "U+10FF");
+	ret = htInsert(pHashTable, "InGeorgian", "U+10A0", "U+10FF");
 	if ( !ret )
 		return ret;	
 	ret = htInsert(pHashTable, "InHangul_Jamo", "U+1100", "U+11FF");
@@ -426,7 +435,7 @@ int initUnicodeBlocksTable(HashTable **pHashTable)
 	ret = htInsert(pHashTable, "InHanunoo", "U+1720", "U+173F");
 	if ( !ret )
 		return ret;	
-	ret = htInsert(pHashTable, "InBuhid", " U+1740", "U+175F");
+	ret = htInsert(pHashTable, "InBuhid", "U+1740", "U+175F");
 	if ( !ret )
 		return ret;	
 	ret = htInsert(pHashTable, "InTagbanwa", "U+1760", "U+177F");
@@ -471,7 +480,7 @@ int initUnicodeBlocksTable(HashTable **pHashTable)
 	ret = htInsert(pHashTable, "InLetterlike_Symbols", "U+2100", "U+214F");
 	if ( !ret )
 		return ret;	
-	ret = htInsert(pHashTable, "InNumber_Forms", " U+2150", "U+218F");
+	ret = htInsert(pHashTable, "InNumber_Forms", "U+2150", "U+218F");
 	if ( !ret )
 		return ret;	
 	ret = htInsert(pHashTable, "InArrows", "U+2190", "U+21FF");
@@ -504,7 +513,7 @@ int initUnicodeBlocksTable(HashTable **pHashTable)
 	ret = htInsert(pHashTable, "InMiscellaneous_Symbols", "U+2600", "U+26FF");
 	if ( !ret )
 		return ret;	
-	ret = htInsert(pHashTable, "InDingbats", " U+2700", "U+27BF");
+	ret = htInsert(pHashTable, "InDingbats", "U+2700", "U+27BF");
 	if ( !ret )
 		return ret;	
 	ret = htInsert(pHashTable, "InMiscellaneous_Mathematical_Symbols-A", "U+27C0", "U+27EF");
@@ -612,7 +621,7 @@ int initUnicodeBlocksTable(HashTable **pHashTable)
 	ret = htInsert(pHashTable, "InCombining_Half_Marks", "U+FE20", "U+FE2F");
 	if ( !ret )
 		return ret;	
-	ret = htInsert(pHashTable, "InCJK_Compatibility_Forms", " U+FE30", "U+FE4F");
+	ret = htInsert(pHashTable, "InCJK_Compatibility_Forms", "U+FE30", "U+FE4F");
 	if ( !ret )
 		return ret;	
 	ret = htInsert(pHashTable, "InSmall_Form_Variants", "U+FE50", "U+FE6F");
@@ -648,13 +657,19 @@ int initUnicodeBlocksTable(HashTable **pHashTable)
 	ret = htInsert(pHashTable, "IsSpacing_Modifier_Letters", "U+02B0", "U+02FF");
 	if ( !ret )
 		return ret;	
-	ret = htInsert(pHashTable, "IsCombining_Diacritical_Marks", " U+0300", "U+036F");
+	ret = htInsert(pHashTable, "IsCombining_Diacritical_Marks", "U+0300", "U+036F");
 	if ( !ret )
 		return ret;	
 	ret = htInsert(pHashTable, "IsGreek_and_Coptic", "U+0370", "U+03FF");
 	if ( !ret )
 		return ret;	
-	ret = htInsert(pHashTable, "IsCyrillic", "U+0500", "U+052F");
+	ret = htInsert(pHashTable, "IsCyrillic", "U+0400", "U+04FF");
+	if ( !ret )
+		return ret;
+	ret = htInsert(pHashTable, "IsCyrillic_Supplement", "U+0500", "U+052F");
+	if ( !ret )
+		return ret;
+	ret = htInsert(pHashTable, "IsCyrillic_Supplementary", "U+0500", "U+052F");
 	if ( !ret )
 		return ret;	
 	ret = htInsert(pHashTable, "IsArmenian", "U+0530", "U+058F");
@@ -666,34 +681,34 @@ int initUnicodeBlocksTable(HashTable **pHashTable)
 	ret = htInsert(pHashTable, "IsArabic", "U+0600", "U+06FF");
 	if ( !ret )
 		return ret;	
-	ret = htInsert(pHashTable, "IsSyriac", " U+0700", "U+074F");
+	ret = htInsert(pHashTable, "IsSyriac", "U+0700", "U+074F");
 	if ( !ret )
 		return ret;	
 	ret = htInsert(pHashTable, "IsThaana", "U+0780", "U+07BF");
 	if ( !ret )
 		return ret;	
-	ret = htInsert(pHashTable, "IsDevanagari", " U+0900", "U+097F");
+	ret = htInsert(pHashTable, "IsDevanagari", "U+0900", "U+097F");
 	if ( !ret )
 		return ret;	
-	ret = htInsert(pHashTable, "IsBengali", "U+0980", "U+09FF ");
+	ret = htInsert(pHashTable, "IsBengali", "U+0980", "U+09FF");
 	if ( !ret )
 		return ret;	
 	ret = htInsert(pHashTable, "IsGurmukhi", "U+0A00", "U+0A7F");
 	if ( !ret )
 		return ret;	
-	ret = htInsert(pHashTable, "IsGujarati}", "U+0A80", "U+0AFF");
+	ret = htInsert(pHashTable, "IsGujarati", "U+0A80", "U+0AFF");
 	if ( !ret )
 		return ret;	
 	ret = htInsert(pHashTable, "IsOriya", "U+0B00", "U+0B7F");
 	if ( !ret )
 		return ret;	
-	ret = htInsert(pHashTable, "IsTamil", "U+0B80", "U+0BFF ");
+	ret = htInsert(pHashTable, "IsTamil", "U+0B80", "U+0BFF");
 	if ( !ret )
 		return ret;	
 	ret = htInsert(pHashTable, "IsTelugu", "U+0C00", "U+0C7F");
 	if ( !ret )
 		return ret;	
-	ret = htInsert(pHashTable, "IsKannada", " U+0C80", "U+0CFF");
+	ret = htInsert(pHashTable, "IsKannada", "U+0C80", "U+0CFF");
 	if ( !ret )
 		return ret;	
 	ret = htInsert(pHashTable, "IsMalayalam", "U+0D00", "U+0D7F");
@@ -711,10 +726,10 @@ int initUnicodeBlocksTable(HashTable **pHashTable)
 	ret = htInsert(pHashTable, "IsTibetan", "U+0F00", "U+0FFF");
 	if ( !ret )
 		return ret;	
-	ret = htInsert(pHashTable, "IsMyanmar", " U+1000", "U+109F");
+	ret = htInsert(pHashTable, "IsMyanmar", "U+1000", "U+109F");
 	if ( !ret )
 		return ret;	
-	ret = htInsert(pHashTable, "IsGeorgian", " U+10A0", "U+10FF");
+	ret = htInsert(pHashTable, "IsGeorgian", "U+10A0", "U+10FF");
 	if ( !ret )
 		return ret;	
 	ret = htInsert(pHashTable, "IsHangul_Jamo", "U+1100", "U+11FF");
@@ -741,7 +756,7 @@ int initUnicodeBlocksTable(HashTable **pHashTable)
 	ret = htInsert(pHashTable, "IsHanunoo", "U+1720", "U+173F");
 	if ( !ret )
 		return ret;	
-	ret = htInsert(pHashTable, "IsBuhid", " U+1740", "U+175F");
+	ret = htInsert(pHashTable, "IsBuhid", "U+1740", "U+175F");
 	if ( !ret )
 		return ret;	
 	ret = htInsert(pHashTable, "IsTagbanwa", "U+1760", "U+177F");
@@ -786,7 +801,7 @@ int initUnicodeBlocksTable(HashTable **pHashTable)
 	ret = htInsert(pHashTable, "IsLetterlike_Symbols", "U+2100", "U+214F");
 	if ( !ret )
 		return ret;	
-	ret = htInsert(pHashTable, "IsNumber_Forms", " U+2150", "U+218F");
+	ret = htInsert(pHashTable, "IsNumber_Forms", "U+2150", "U+218F");
 	if ( !ret )
 		return ret;	
 	ret = htInsert(pHashTable, "IsArrows", "U+2190", "U+21FF");
@@ -819,7 +834,7 @@ int initUnicodeBlocksTable(HashTable **pHashTable)
 	ret = htInsert(pHashTable, "IsMiscellaneous_Symbols", "U+2600", "U+26FF");
 	if ( !ret )
 		return ret;	
-	ret = htInsert(pHashTable, "IsDingbats", " U+2700", "U+27BF");
+	ret = htInsert(pHashTable, "IsDingbats", "U+2700", "U+27BF");
 	if ( !ret )
 		return ret;	
 	ret = htInsert(pHashTable, "IsMiscellaneous_Mathematical_Symbols-A", "U+27C0", "U+27EF");
@@ -927,7 +942,7 @@ int initUnicodeBlocksTable(HashTable **pHashTable)
 	ret = htInsert(pHashTable, "IsCombining_Half_Marks", "U+FE20", "U+FE2F");
 	if ( !ret )
 		return ret;	
-	ret = htInsert(pHashTable, "IsCJK_Compatibility_Forms", " U+FE30", "U+FE4F");
+	ret = htInsert(pHashTable, "IsCJK_Compatibility_Forms", "U+FE30", "U+FE4F");
 	if ( !ret )
 		return ret;	
 	ret = htInsert(pHashTable, "IsSmall_Form_Variants", "U+FE50", "U+FE6F");
@@ -958,118 +973,118 @@ void printUnicodeProperties(int prop, int pos)
 	switch ( prop )
 	{
 		case UPROP_Letter:
-			fprintf(stdout, "%sLetter}", szNeg);
+			fprintf(stdout, "%sL}", szNeg);
 			break;
 		case UPROP_Lowercase_Letter:
-			fprintf(stdout, "%sLowercase_Letter}", szNeg);
+			fprintf(stdout, "%sLl}", szNeg);
 			break;
 		case UPROP_Uppercase_Letter:
-			fprintf(stdout, "%sUppercase_Letter}", szNeg);
+			fprintf(stdout, "%sLu}", szNeg);
 			break;
 		case UPROP_Titlecase_Letter:
-			fprintf(stdout, "%sTitlecase_Letter}", szNeg);
+			fprintf(stdout, "%sLt}", szNeg);
 			break;
 		case UPROP_Cased_Letter:
-			fprintf(stdout, "%sCased_Letter}", szNeg);
+			fprintf(stdout, "%sL&}", szNeg);
 			break;
 		case UPROP_Modifier_Letter:
-			fprintf(stdout, "%sModifier_Letter}", szNeg);
+			fprintf(stdout, "%sLm}", szNeg);
 			break;
 		case UPROP_Other_Letter:
-			fprintf(stdout, "%sOther_Letter}", szNeg);
+			fprintf(stdout, "%sLo}", szNeg);
 			break;
 		case UPROP_Mark:
-			fprintf(stdout, "%sMark}", szNeg);
+			fprintf(stdout, "%sM}", szNeg);
 			break;
 		case UPROP_Non_Spacing_Mark:
-			fprintf(stdout, "%sNon_Spacing_Mark}", szNeg);
+			fprintf(stdout, "%sMn}", szNeg);
 			break;
 		case UPROP_Spacing_Combining_Mark:
-			fprintf(stdout, "%sSpacing_Combining_Mark}", szNeg);
+			fprintf(stdout, "%sMc}", szNeg);
 			break;
 		case UPROP_Enclosing_Mark:
-			fprintf(stdout, "%sEnclosing_Mark}", szNeg);
+			fprintf(stdout, "%sMe}", szNeg);
 			break;
 		case UPROP_Separator:
-			fprintf(stdout, "%sSeparator}", szNeg);
+			fprintf(stdout, "%sZ}", szNeg);
 			break;
 		case UPROP_Space_Separator:
-			fprintf(stdout, "%sSpace_Separator}", szNeg);
+			fprintf(stdout, "%sZs}", szNeg);
 			break;
 		case UPROP_Line_Separator:
-			fprintf(stdout, "%sLine_Separator}", szNeg);
+			fprintf(stdout, "%sZl}", szNeg);
 			break;
 		case UPROP_Paragraph_Separator:
-			fprintf(stdout, "%sParagraph_Separator}", szNeg);
+			fprintf(stdout, "%sZp}", szNeg);
 			break;
 		case UPROP_Symbol:
-			fprintf(stdout, "%sSymbol}", szNeg);
+			fprintf(stdout, "%sS}", szNeg);
 			break;
 		case UPROP_Math_Symbol:
-			fprintf(stdout, "%sMath_Symbol}", szNeg);
+			fprintf(stdout, "%sSm}", szNeg);
 			break;
 		case UPROP_Currency_Symbol:
-			fprintf(stdout, "%sCurrency_Symbol}", szNeg);
+			fprintf(stdout, "%sSc}", szNeg);
 			break;
 		case UPROP_Modifier_Symbol:
-			fprintf(stdout, "%sModifier_Symbol}", szNeg);
+			fprintf(stdout, "%sSk}", szNeg);
 			break;
 		case UPROP_Other_Symbol:
-			fprintf(stdout, "%sOther_Symbol}", szNeg);
+			fprintf(stdout, "%sSo}", szNeg);
 			break;
 		case UPROP_Number:
-			fprintf(stdout, "%sNumber}", szNeg);
+			fprintf(stdout, "%sN}", szNeg);
 			break;
 		case UPROP_Decimal_Digit_Number:
-			fprintf(stdout, "%sDecimal_Digit_Number}", szNeg);
+			fprintf(stdout, "%sNd}", szNeg);
 			break;
 		case UPROP_Letter_Number:
-			fprintf(stdout, "%sLetter_Number}", szNeg);
+			fprintf(stdout, "%sNl}", szNeg);
 			break;
 		case UPROP_Other_Number:
-			fprintf(stdout, "%sOther_Number}", szNeg);
+			fprintf(stdout, "%sNo}", szNeg);
 			break;
 		case UPROP_Punctuation:
-			fprintf(stdout, "%sPunctuation}", szNeg);
+			fprintf(stdout, "%sP}", szNeg);
 			break;
 		case UPROP_Dash_Punctuation:
-			fprintf(stdout, "%sDash_Punctuation}", szNeg);
+			fprintf(stdout, "%sPd}", szNeg);
 			break;
 		case UPROP_Open_Punctuation:
-			fprintf(stdout, "%sOpen_Punctuation}", szNeg);
+			fprintf(stdout, "%sPs}", szNeg);
 			break;
 		case UPROP_Close_Punctuation:
-			fprintf(stdout, "%sClose_Punctuation}", szNeg);
+			fprintf(stdout, "%sPe}", szNeg);
 			break;
 		case UPROP_Initial_Punctuation:
-			fprintf(stdout, "%sInitial_Punctuation}", szNeg);
+			fprintf(stdout, "%sPi}", szNeg);
 			break;
 		case UPROP_Final_Punctuation:
-			fprintf(stdout, "%sFinal_Punctuation}", szNeg);
+			fprintf(stdout, "%sPf}", szNeg);
 			break;
 		case UPROP_Connector_Punctuation:
-			fprintf(stdout, "%sConnector_Punctuation}", szNeg);
+			fprintf(stdout, "%sPc}", szNeg);
 			break;
 		case UPROP_Other_Punctuation:
-			fprintf(stdout, "%sOther_Punctuation}", szNeg);
+			fprintf(stdout, "%sPo}", szNeg);
 			break;
 		case UPROP_Other:
-			fprintf(stdout, "%sOther}", szNeg);
+			fprintf(stdout, "%sC}", szNeg);
 			break;
 		case UPROP_Control:
-			fprintf(stdout, "%sControl}", szNeg);
+			fprintf(stdout, "%sCc}", szNeg);
 			break;
 		case UPROP_Format:
-			fprintf(stdout, "%sFormat}", szNeg);
+			fprintf(stdout, "%sCf}", szNeg);
 			break;
 		case UPROP_Private_Use:
-			fprintf(stdout, "%sPrivate_Use}", szNeg);
+			fprintf(stdout, "%sCo}", szNeg);
 			break;
 		case UPROP_Surrogate:
-			fprintf(stdout, "%sSurrogate}", szNeg);
+			fprintf(stdout, "%sCs}", szNeg);
 			break;
 		case UPROP_Unassigned:
-			fprintf(stdout, "%sUnassigned}", szNeg);
+			fprintf(stdout, "%sCn}", szNeg);
 			break;
 	}
 }

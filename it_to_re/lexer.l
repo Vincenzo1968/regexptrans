@@ -106,6 +106,7 @@ yycolumn += yyleng;
 "codifica"				{return T_KW_CODIFICA;}
 "combinato"				{return T_KW_COMBINATO;}
 "combinazione"			{return T_KW_COMBINAZIONE;}
+"confine"				{return T_KW_CONFINE;}
 "come"					{return T_KW_COME;}
 "compreso"				{return T_KW_COMPRESO;}
 "compresa"				{return T_KW_COMPRESA;}
@@ -113,7 +114,6 @@ yycolumn += yyleng;
 "corrispondente"		{return T_KW_CORRISPONDENTE;}
 "controllo"				{return T_KW_CONTROLLO;}
 "diverso"				{return T_KW_DIVERSO;}
-"delimitatore"			{return T_KW_DELIMITATORE;}
 "destinato"				{return T_KW_DESTINATO;}
 "entrambe"				{return T_KW_ENTRAMBE;}
 "esadecimale"			{return T_KW_ESADECIMALE;}
@@ -160,6 +160,7 @@ yycolumn += yyleng;
 "privato"				{return T_KW_PRIVATO;}
 "point"					{return T_KW_POINT;}
 "posix"					{return T_KW_POSIX;}
+"posizione"				{return T_KW_POSIZIONE;}
 "punteggiatura"			{return T_KW_PUNTEGGIATURA;}
 "possessivo"			{return T_KW_POSSESSIVO;}
 "qualunque"				{return T_KW_QUALUNQUE;}
@@ -268,6 +269,8 @@ I(n|s)[[:alnum:]_-]+	{
 											
 							if ( htFind(yyextra->pHT_UnicodeBlocks, myBlock, &pDati) != -1 )
 								return T_UNICODE_BLOCK;
+							else if ( htFind(yyextra->pHT_UnicodeScripts, myBlock, &pDati) != -1 )
+								return T_UNICODE_SCRIPT;
 							else
 								return T_KW_UNKNOWN;
 						}

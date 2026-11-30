@@ -141,6 +141,7 @@ yycolumn += yyleng;
 											else
 												yylval->iValue = -UPROP_Modifier_Letter;
 											BEGIN(yyextra->prevState);
+											yyextra->bFirstClass = 0;
 											return T_UNICODE_PROP_ID;
 										}
 <uni,unineg>"{Other_Letter}"			|
@@ -202,6 +203,7 @@ yycolumn += yyleng;
 											else
 												yylval->iValue = -UPROP_Separator;
 											BEGIN(yyextra->prevState);
+											yyextra->bFirstClass = 0;
 											return T_UNICODE_PROP_ID;
 										}
 <uni,unineg>"{Space_Separator}"			|
@@ -490,6 +492,13 @@ yycolumn += yyleng;
 													BEGIN(yyextra->prevState);
 													return T_UNICODE_BLOCK_NEG;
 												}
+											}
+											else if ( htFind(yyextra->pHT_UnicodeScripts, myBlock, &pDati) != -1 )
+											{
+												/* script come Inherited, non un blocco */
+												int token = (YYSTATE == uni) ? T_UNICODE_SCRIPT : T_UNICODE_SCRIPT_NEG;
+												BEGIN(yyextra->prevState);
+												return token;
 											}
 											else
 											{
