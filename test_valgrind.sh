@@ -101,6 +101,8 @@ valid_regexes=(
   '(?(1)yes|no)|foo(*SKIP)(*F)'
   '(?<!foo)(?>\d+|bar)'
   '(?<n>a)(?&n)'
+  '(a)(?-1)' '(?+1)(a)' 'a(?R)?b' '(a)(?1)+' '(a)?(?(1)b|c)+' '(?(R)a|b){2,3}?'
+  '\0\Q1\E' '\01\Q2\E' 'a\Eb' '[\Qa-z\E]' 'a\Kb|c' '^a\Kbc$' '\c"' '[\c"]' '\c\' '[\c\]'
   'à' 'à+' '[àè]' '[à-è]' 'perché' '€+' '[€£]' '😀+'
 )
 
@@ -155,6 +157,9 @@ run_vg "ittore opzioni non valide" 0 "$ITTORE" "$tmpdir/bad_flags.txt"
 printf '// commento\n# altro\n/* multi\nlinea */\n"a"\nseguito da "b"\n' > "$tmpdir/it_comments.txt"
 run_vg "ittore commenti" 1 "$ITTORE" "$tmpdir/it_comments.txt"
 
+printf '99999999999 ripetizioni di "a"\n' > "$tmpdir/bad_num.txt"
+run_vg "ittore numero troppo grande" 0 "$ITTORE" "$tmpdir/bad_num.txt"
+
 echo
 echo "=== 3. STRESS TEST FILE > 4096 BYTE (readLine) ==="
 {
@@ -196,6 +201,7 @@ invalid_regexes=(
   '[\x7e-\x20]' '[\u005a-\u0041]' '[\015-\012]' '[\x41-0]'
   '\k<inesistente>' '(?P=inesistente)' '(?z)a'
   '(*INVALID)'
+  '\G' '\h' 'a\g1' '\c' '[\A]' 'a(?#x' '(?#' 'a{2147483648}' 'a{1,99999999999999999999}' '\99999999999' '(?99999999999)'
   '(a|[z-a])'
 )
 

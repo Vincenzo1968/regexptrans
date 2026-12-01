@@ -188,6 +188,7 @@ typedef struct _TranslateParams
 	int bInSet;
 	int countGroups;
 	int pendingBackref;
+	const char *pendingOctal;	/* cifre di \0 o di un ottale non ancora stampati */
 	HashTable **pHT_UnicodeBlocks;
 } TranslateParams;
 

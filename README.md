@@ -17,6 +17,7 @@ regexptrans
 ## Compilazione e installazione
 
 ```bash
+autoreconf -i
 ./configure
 make -j2
 sudo make install

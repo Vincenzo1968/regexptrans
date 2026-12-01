@@ -103,6 +103,7 @@ void initTranslateParams(TranslateParams *pParams)
 	pParams->countGroups = 0;
 	
 	pParams->pendingBackref = 0;
+	pParams->pendingOctal = NULL;
 	
 	pParams->pHT_UnicodeBlocks = NULL;
 }

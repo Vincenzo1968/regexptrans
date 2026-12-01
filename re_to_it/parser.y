@@ -135,6 +135,8 @@ static int is_valid_backtrack_verb(const char *s)
 %token <cValue> T_CONTROL_CHAR
 %token <iValue> T_RECURSE T_REL_RECURSE T_OPEN_COND_NUM
 %token <strValue> T_NAMED_RECURSE T_OPEN_COND_NAME T_OPEN_COND_NAMED_RECURSE T_BACKTRACK_VERB
+%token <cValue> T_ESCAPE_UNKNOWN
+%token T_NUMBER_TOO_BIG T_COMMENT_UNTERMINATED
 
 %type <nPtr> conditional cond_head
 
@@ -197,25 +199,6 @@ basic_re:
 				| anchor {$$ = $1;}
 				| lookaround {$$ = $1;}
 				| inline_flags {$$ = $1;}
-				| T_RECURSE
-				{
-					Valore val;
-					val.iVal = $1;
-					$$ = con(AST_RECURSE, val);
-				}
-				| conditional {$$ = $1;}
-				| T_REL_RECURSE
-				{
-					Valore val;
-					val.iVal = $1;
-					$$ = con(AST_REL_RECURSE, val);
-				}
-				| T_NAMED_RECURSE
-				{
-					Valore val;
-					val.strVal = $1;
-					$$ = con(AST_NAMED_RECURSE, val);
-				}
 				| T_BACKTRACK_VERB
 				{
 					Valore val;
@@ -480,6 +463,25 @@ elementary_re:
 				| hex {$$ = $1;}
 				| unicode {$$ = $1;}
 				| set {$$ = $1;}
+				| T_RECURSE
+				{
+					Valore val;
+					val.iVal = $1;
+					$$ = con(AST_RECURSE, val);
+				}
+				| conditional {$$ = $1;}
+				| T_REL_RECURSE
+				{
+					Valore val;
+					val.iVal = $1;
+					$$ = con(AST_REL_RECURSE, val);
+				}
+				| T_NAMED_RECURSE
+				{
+					Valore val;
+					val.strVal = $1;
+					$$ = con(AST_NAMED_RECURSE, val);
+				}
 
 group:
 				T_LPAREN { (*countGroups)++; } re T_RPAREN
@@ -759,6 +761,14 @@ char:
 					snprintf(szError, sizeof(szError), "classe di caratteri posix '%s' non valida al di fuori di [].\n", $1);
 					yyerror(&@1, scanner, pTree, szInput, countGroups, szError);
 					free($1);
+					$$ = NULL;
+					YYABORT;
+				}
+				| T_ESCAPE_UNKNOWN
+				{
+					char szError[1024];
+					snprintf(szError, sizeof(szError), "sequenza di escape '\\%c' non supportata.\n", $1);
+					yyerror(&@1, scanner, pTree, szInput, countGroups, szError);
 					$$ = NULL;
 					YYABORT;
 				}

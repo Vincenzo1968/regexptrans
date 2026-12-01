@@ -210,7 +210,6 @@ basic_re:		elementary_re {$$ = $1;}
 				| anchor {$$ = $1;}
 				| lookaround {$$ = $1;}
 				| inline_flags { $$ = $1; }
-				| conditional {$$ = $1;}
 				;
 				
 cond_head:
@@ -479,6 +478,7 @@ elementary_re:
 				| hex {$$ = $1;}
 				| unicode {$$ = $1;}
 				| set {$$ = $1;}
+				| conditional {$$ = $1;}
 				| T_KW_RICORSIONE T_KW_SULL T_APICE T_KW_INTERA T_KW_ESPRESSIONE
 				{
 					Valore val;

@@ -46,6 +46,8 @@
 #include <malloc.h>
 #include <string.h>
 #include <ctype.h>
+#include <errno.h>
+#include <limits.h>
 
 #include "ast.h"
 #include "parser.h"
@@ -66,12 +68,34 @@ static char *dup_slice(const char *s, int start, int len)
 	}
 	return p;
 }
+
+/* converte il numero (con eventuale segno); restituisce 0 se non sta in un int */
+static int parse_number(const char *s, int *pValue)
+{
+	long n;
+
+	errno = 0;
+	n = strtol(s, NULL, 10);
+	if ( errno == ERANGE || n > INT_MAX || n < -INT_MAX )
+	{
+		fprintf(stderr, "Errore: numero troppo grande.\n");
+		return 0;
+	}
+	*pValue = (int)n;
+	return 1;
+}
+
+#define RETURN_NUMBER(text, token) \
+	do { \
+		if ( !parse_number((text), &(yylval->iValue)) ) \
+			return T_NUMBER_TOO_BIG; \
+		return (token); \
+	} while ( 0 )
 %}
 
 %x reprange
 %x class
 %x literal
-%x comment
 %x uni
 %x unineg
 
@@ -89,14 +113,8 @@ UTF8_CH {UTF8_2}|{UTF8_3}|{UTF8_4}
 "(?>"				{return T_OPEN_ATOMIC_GROUP;}
 "(?R)"				|
 "(?0)"				{yylval->iValue = 0; return T_RECURSE;}
-"(?"[1-9][0-9]*")"	{
-						yylval->iValue = atoi(yytext + 2);
-						return T_RECURSE;
-					}
-"(?"[+-][1-9][0-9]*")"	{
-							yylval->iValue = atoi(yytext + 2);
-							return T_REL_RECURSE;
-						}
+"(?"[1-9][0-9]*")"	{RETURN_NUMBER(yytext + 2, T_RECURSE);}
+"(?"[+-][1-9][0-9]*")"	{RETURN_NUMBER(yytext + 2, T_REL_RECURSE);}
 "(?&"[A-Za-z_][A-Za-z0-9_]*")"	{
 									yylval->strValue = dup_slice(yytext, 3, yyleng - 4);
 									return T_NAMED_RECURSE;
@@ -105,10 +123,7 @@ UTF8_CH {UTF8_2}|{UTF8_3}|{UTF8_4}
 									yylval->strValue = dup_slice(yytext, 4, yyleng - 5);
 									return T_NAMED_RECURSE;
 								}
-"(?("[1-9][0-9]*")"	{
-						yylval->iValue = atoi(yytext + 3);
-						return T_OPEN_COND_NUM;
-					}
+"(?("[1-9][0-9]*")"	{RETURN_NUMBER(yytext + 3, T_OPEN_COND_NUM);}
 "(?("<[A-Za-z_][A-Za-z0-9_]*">)"	{
 										yylval->strValue = dup_slice(yytext, 4, yyleng - 6);
 										return T_OPEN_COND_NAME;
@@ -160,19 +175,12 @@ UTF8_CH {UTF8_2}|{UTF8_3}|{UTF8_4}
 														yylval->strValue = dup_slice(yytext, 2, yyleng - 3);
 														return T_OPEN_FLAGS_GROUP;
 													}
-<INITIAL,class>"(?#"	{yyextra->prevState = YYSTATE; BEGIN(comment);}
-<comment>")"		{BEGIN(yyextra->prevState);}
-<comment>"]"		{
-						if ( yyextra->prevState == class )
-						{
-							if ( !(yyextra->bFirstClass) )
-							{
-								yyextra->bFirstClass = 0;
-								return T_END_SET;
-							}
-						}
+
+"(?#"[^)]*")"		{/* commento: ignorato */}
+"(?#"[^)]*			{
+						fprintf(stderr, "Errore: commento \"(?#\" non chiuso.\n");
+						return T_COMMENT_UNTERMINATED;
 					}
-<comment>.			{}
 
 <INITIAL,class>\\p						{yyextra->prevState = YYSTATE; BEGIN(uni); return T_UNICODE_START;}
 <INITIAL,class>\\P						{yyextra->prevState = YYSTATE; BEGIN(unineg); return T_UNICODE_START_NEG;}
@@ -649,8 +657,9 @@ UTF8_CH {UTF8_2}|{UTF8_3}|{UTF8_4}
 						return T_UNICODE_INVALID;
 					}
 										
-\\Q					{BEGIN(literal);}
-<literal>\\E		{BEGIN(INITIAL);}
+<INITIAL,class>\\Q	{yyextra->prevState = YYSTATE; BEGIN(literal);}
+<literal>\\E		{BEGIN(yyextra->prevState);}
+<INITIAL,class>\\E	{/* \E senza \Q: ignorato */}
 <literal>{UTF8_CH}	{
 						memcpy(yylval->utf8Value, yytext, yyleng);
 						yylval->utf8Value[yyleng] = '\0';
@@ -667,10 +676,7 @@ UTF8_CH {UTF8_2}|{UTF8_3}|{UTF8_4}
 						BEGIN(reprange);
 						return T_LBRACE;
 					}
-<reprange>[0-9]+	{
-						yylval->iValue = atoi(yytext);
-						return T_INTEGER;						
-					}
+<reprange>[0-9]+	{RETURN_NUMBER(yytext, T_INTEGER);}
 <reprange>","		{return T_COMMA;}
 <reprange>"}"		{						
 						BEGIN(INITIAL);
@@ -700,14 +706,8 @@ UTF8_CH {UTF8_2}|{UTF8_3}|{UTF8_4}
 						yyextra->bFirstClass = 0;
 						return T_NUL;
 					}
-<INITIAL>\\[1-9][0-9]*	{
-						yylval->iValue = atoi(&yytext[1]);
-						return T_BACKREF;
-					}
-<INITIAL>\\g\{[1-9][0-9]*\}	{
-						yylval->iValue = atoi(&yytext[3]);
-						return T_BACKREF;
-					}
+<INITIAL>\\[1-9][0-9]*	{RETURN_NUMBER(&yytext[1], T_BACKREF);}
+<INITIAL>\\g\{[1-9][0-9]*\}	{RETURN_NUMBER(&yytext[3], T_BACKREF);}
 <INITIAL>\\k<[A-Za-z_][A-Za-z0-9_]*>	{
 											yylval->strValue = dup_slice(yytext, 3, yyleng - 4);
 											return T_NAMED_BACKREF;
@@ -813,6 +813,11 @@ UTF8_CH {UTF8_2}|{UTF8_3}|{UTF8_4}
 								yyextra->bFirstClass = 0;
 								return T_UNICODE_ANY;							
 							default:
+								if ( isalpha((unsigned char)yytext[1]) )
+								{
+									yylval->cValue = yytext[1];
+									return T_ESCAPE_UNKNOWN;
+								}
 								yylval->utf8Value[0] = yytext[1];
 								yylval->utf8Value[1] = '\0';
 								yyextra->bFirstClass = 0;

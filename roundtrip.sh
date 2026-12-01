@@ -36,20 +36,56 @@ regexes=(
   '(?(1)yes|no)|foo(*SKIP)(*F)'
   '(?<!foo)(?>\d+|bar)'
   '(?<n>a)(?&n)'
+  '(a)(?-1)' '(?+1)(a)' 'a(?R)?b' '(a)(?1)+' '(a)?(?(1)b|c)+' '(?(R)a|b){2,3}?'
+  '\0\Q1\E' '\01\Q2\E' 'a\Eb' '[\Qa-z\E]' 'a\Kb|c' '^a\Kbc$' '[a(?#c)b]' 'a(?#commento)b'
+  '\c"' '[\c"]' '\c\' '[\c\]'
   'à' 'à+' '[àè]' '[à-è]' 'perché'
 )
+
+# Casi in cui ittore restituisce una forma diversa ma equivalente
+atteso() {
+  case "$1" in
+    '[[:^digit:]]')                 printf '%s' '[\D]' ;;
+    '[\x20-\x7e]')                  printf '%s' '[\x{20}-\x{7e}]' ;;
+    '[\x41-Z]')                     printf '%s' '[\x{41}-Z]' ;;
+    '[A-\x5a]')                     printf '%s' '[A-\x{5a}]' ;;
+    "(?'w'\w+)\k'w'")               printf '%s' '(?<w>\w+)\k<w>' ;;
+    '(?P<a>x)(?P=a)')               printf '%s' '(?<a>x)\k<a>' ;;
+    '(?<n>a)\g{n}')                  printf '%s' '(?<n>a)\k<n>' ;;
+    '\0\Q1\E')                       printf '%s' '\0001' ;;
+    '\01\Q2\E')                      printf '%s' '\0012' ;;
+    'a\Eb')                         printf '%s' 'ab' ;;
+    '[\Qa-z\E]')                     printf '%s' '[a\-z]' ;;
+    'a(?#commento)b')               printf '%s' 'ab' ;;
+    *)                              printf '%s' "$1" ;;
+  esac
+}
+
+# controlla "uscita di ittore" "codice di uscita"
+controlla() {
+  printf '%s\n(exit %s)\n' "$1" "$2"
+  if [ "$2" -ne 0 ] || [ "$(printf '%s' "$1" | sed '/^$/d')" != "$atteso_r" ]; then
+    echo "DIVERSO! atteso: $atteso_r"
+    errori=$((errori + 1))
+  fi
+}
+
+errori=0
 
 for r in "${regexes[@]}"; do
   echo "============================================================"
   echo "REGEX: $r"
 
   if ! retoit "$r" > "$tmpdir/full.txt" 2> "$tmpdir/err.txt"; then
-    echo "retoit ERRORE:"; cat "$tmpdir/err.txt"; echo; continue
+    echo "retoit ERRORE:"; cat "$tmpdir/err.txt"; echo
+    errori=$((errori + 1)); continue
   fi
 
+  atteso_r=$(atteso "$r")
+
   echo "--- A) ittore su output completo ---"
-  ittore "$tmpdir/full.txt" 2>&1
-  echo "(exit $?)"
+  out=$(ittore "$tmpdir/full.txt" 2>&1)
+  controlla "$out" $?
 
   grep -v '^#' "$tmpdir/full.txt" \
     | sed '/^[[:space:]]*$/d' \
@@ -58,14 +94,18 @@ for r in "${regexes[@]}"; do
   echo "--- B) ittore su input pulito ---"
   cat "$tmpdir/clean.txt"
   echo ">>> output:"
-  ittore "$tmpdir/clean.txt" 2>&1
-  echo "(exit $?)"
+  out=$(ittore "$tmpdir/clean.txt" 2>&1)
+  controlla "$out" $?
 
   echo
-  
+done
+
 echo "============================================================"
 echo 'TEST ITTORE: (a) seguito da gruppo 1 seguito da "0"'
-printf '(\n"a"\n)\nseguito da gruppo 1\nseguito da "0"\n' | ittore /dev/stdin
-echo "(exit $?)"
+atteso_r='(a)\g{1}0'
+out=$(printf '(\n"a"\n)\nseguito da gruppo 1\nseguito da "0"\n' | ittore /dev/stdin 2>&1)
+controlla "$out" $?
 
-done
+echo "============================================================"
+echo "RIEPILOGO ROUNDTRIP: $errori differenze o errori"
+[ "$errori" -eq 0 ]

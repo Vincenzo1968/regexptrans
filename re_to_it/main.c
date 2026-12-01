@@ -255,7 +255,9 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 		}
 		else if ( pTree->type1 == AST_CONTROL_CHAR )
 		{
-			fprintf(stdout, "un carattere ascii di controllo \"%c\"", pTree->u.con.value.cVal);
+			char c = pTree->u.con.value.cVal;
+			/* virgolette e barra vanno protette all'interno della stringa */
+			fprintf(stdout, "un carattere ascii di controllo \"%s%c\"", (c == '"' || c == '\\') ? "\\" : "", c);
 		}
 		else if ( pTree->type1 == AST_RECURSE )
 		{
@@ -684,9 +686,9 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 				return;
 			case AST_KAPPA:
 				translate(pTree->u.opr.op[0], pParams);
-				fprintf(stdout, "\nma il match restituito sarà\n(\n");
+				fprintf(stdout, "\nma il match restituito sarà\n");
 				translate(pTree->u.opr.op[1], pParams);
-				fprintf(stdout, "\n)\n");
+				fprintf(stdout, "\n");
 				return;
 			case AST_POSITIVE_LOOKAHEAD:
 				fprintf(stdout, " se e solo se seguito da\n(\n");
@@ -752,14 +754,23 @@ char* prescan(char const *s, char const *szExeName)
 		return NULL;
 	}
 		
-	/* una barra finale e' valida se fa parte di una coppia "\\\\" */
-	while ( n < len && s[len-1-n] == '\\' )
-		n++;
-
-	if ( n % 2 == 1 )
+	/*
+	 * Ogni barra deve essere seguita da un carattere. Si scorre la stringa perche'
+	 * "\\c\\" e' valido: la seconda barra e' l'argomento di "\\c".
+	 */
+	while ( n < len )
 	{
-		fprintf(stderr, "Errore: Carattere \"backslash\" alla fine della riga\n");
-		return NULL;		
+		if ( s[n] != '\\' )
+		{
+			n++;
+			continue;
+		}
+		if ( n + 1 >= len )
+		{
+			fprintf(stderr, "Errore: Carattere \"backslash\" alla fine della riga\n");
+			return NULL;
+		}
+		n += ( s[n+1] == 'c' && n + 2 < len ) ? 3 : 2;
 	}
 		
 	retString = (char*)malloc(sizeof(char) * (len + 1));

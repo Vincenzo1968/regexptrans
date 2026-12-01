@@ -45,6 +45,8 @@
 #include <stdlib.h>
 #include <malloc.h>
 #include <string.h>
+#include <errno.h>
+#include <limits.h>
 #include "ast.h"
 #include "parser.h"
 
@@ -73,6 +75,22 @@ static int is_single_utf8_char(const char *s, int len)
 #define YY_USER_ACTION yyget_lloc(yyscanner)->first_line = yyget_lloc(yyscanner)->last_line = yylineno; \
 yyget_lloc(yyscanner)->first_column = yycolumn; yyget_lloc(yyscanner)->last_column = yycolumn+yyleng-1; \
 yycolumn += yyleng; 
+
+/* converte il numero (con eventuale segno); restituisce 0 se non sta in un int */
+static int parse_number(const char *s, int *pValue)
+{
+	long n;
+
+	errno = 0;
+	n = strtol(s, NULL, 10);
+	if ( errno == ERANGE || n > INT_MAX || n < -INT_MAX )
+	{
+		fprintf(stderr, "Errore: numero troppo grande.\n");
+		return 0;
+	}
+	*pValue = (int)n;
+	return 1;
+}
 %}
 
 %x string
@@ -301,7 +319,16 @@ yycolumn += yyleng;
 						}
 <esadec>.				{return T_KW_UNKNOWN;}
 
-[0-9]+					{yylval->iValue = atoi(yytext); return T_INTEGER;}
+[+-][0-9]+				{
+							if ( !parse_number(yytext, &(yylval->iValue)) )
+								return T_KW_UNKNOWN;
+							return T_REL_INTEGER;
+						}
+[0-9]+					{
+							if ( !parse_number(yytext, &(yylval->iValue)) )
+								return T_KW_UNKNOWN;
+							return T_INTEGER;
+						}
 		
 
 I(n|s)[[:alnum:]_-]+	{

@@ -158,8 +158,22 @@ void printUnicodeProperties(int prop, int pos)
 	}
 }
 
-static void flush_backref(TranslateParams *pParams, char nextChar)
+/*
+ * Backreference e ottali vengono stampati solo quando si conosce il carattere
+ * successivo: se e' una cifra bisogna evitare che venga letta come parte del numero.
+ */
+static void flush_pending(TranslateParams *pParams, char nextChar)
 {
+	if ( pParams->pendingOctal )
+	{
+		/* con tre cifre un ottale e' completo: "\0" seguito da "1" diventa "\0001" */
+		if ( nextChar >= '0' && nextChar <= '7' )
+			printf("\\%03lo", strtol(pParams->pendingOctal, NULL, 8));
+		else
+			printf("\\%s", pParams->pendingOctal);
+		pParams->pendingOctal = NULL;
+	}
+
 	if ( pParams->pendingBackref > 0 )
 	{
 		if ( nextChar >= '0' && nextChar <= '9' )
@@ -174,14 +188,14 @@ static void emit_str(TranslateParams *pParams, const char *s)
 {
 	if ( s && s[0] )
 	{
-		flush_backref(pParams, s[0]);
+		flush_pending(pParams, s[0]);
 		fprintf(stdout, "%s", s);
 	}
 }
 
 static void emit_char(TranslateParams *pParams, char c)
 {
-	flush_backref(pParams, c);
+	flush_pending(pParams, c);
 	fprintf(stdout, "%c", c);
 }
 
@@ -371,8 +385,8 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 		}
 		else if ( pTree->type1 == AST_OCTAL )
 		{
-			emit_char(pParams, '\\');
-			emit_str(pParams, pTree->u.con.value.strVal);
+			flush_pending(pParams, '\\');
+			pParams->pendingOctal = pTree->u.con.value.strVal;
 		}
 		else if ( pTree->type1 == AST_HEX )
 		{
@@ -387,7 +401,7 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 		}
 		else if ( pTree->type1 == AST_UNICODE_PROP )
 		{
-			flush_backref(pParams, '\\');
+			flush_pending(pParams, '\\');
 			if ( pTree->u.con.value.iVal < 0 )
 				printUnicodeProperties(-pTree->u.con.value.iVal, 0);
 			else
@@ -395,7 +409,8 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 		}
 		else if ( pTree->type1 == AST_NUL )
 		{
-			emit_str(pParams, "\\0");
+			flush_pending(pParams, '\\');
+			pParams->pendingOctal = "0";
 		}
 		else if ( pTree->type1 == AST_BACKREF )
 		{
@@ -404,7 +419,7 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 				fprintf(stderr, "Errore backreference: riferimento a gruppo %d non valido. Ci sono soltanto %d gruppi.\n", pTree->u.con.value.iVal, pParams->countGroups);
 				return;
 			}
-			flush_backref(pParams, '\\');
+			flush_pending(pParams, '\\');
 			pParams->pendingBackref = pTree->u.con.value.iVal;
 		}
 		else if ( pTree->type1 == AST_SPECIALCHAR )
@@ -895,7 +910,7 @@ int main ( int argc, char * argv[] )
 					
 	translate(pTree, &tParams);
 	
-	flush_backref(&tParams, '\0');
+	flush_pending(&tParams, '\0');
 	
 	fprintf(stdout, "\n\n");
 	
