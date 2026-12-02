@@ -191,7 +191,7 @@ static char *normalize_backtrack_verb(const char *s)
 	nodeType *nPtr;
 };
 
-%destructor { freeNode($$); } <nPtr>
+%destructor { UNUSED($$); } <nPtr>
 %destructor { free($$); } <strValue>
 
 %token T_OR T_PLUS T_STAR T_QUESTION T_RANGE T_LPAREN T_RPAREN T_BEGIN_NEG_SET T_BEGIN_POS_SET T_END_SET T_ANY T_UNICODE_ANY T_LBRACE T_RBRACE T_COMMA
@@ -248,7 +248,6 @@ goal:			re
 						location.first_column = where.firstColumn;
 						location.last_column = where.lastColumn;
 						yyerror(&location, scanner, pTree, szInput, countGroups, szError);
-						freeNode($1);
 						$$ = NULL;
 						YYABORT;
 					}
@@ -261,7 +260,7 @@ re:
 				branch { $$ = $1; }
 				| re T_OR branch
 				{
-					$$ = opr(AST_OR, 2, $1, $3);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_OR, 2, $1, $3);
 				}
 				;
 
@@ -270,12 +269,12 @@ branch:
 				{
 					Valore val;
 					val.iVal = 0;
-					$$ = con(AST_EMPTY, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_EMPTY, val);
 				}
 				| simple_re { $$ = $1; }
 				| simple_re T_KAPPA simple_re
 				{
-					$$ = opr(AST_KAPPA, 2, $1, $3);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_KAPPA, 2, $1, $3);
 				}
 				;
 				
@@ -287,7 +286,7 @@ simple_re:
 concatenation:
 				simple_re basic_re
 				{
-					$$ = opr(AST_CONCATENATION, 2, $1, $2);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_CONCATENATION, 2, $1, $2);
 				}
 				;
 				
@@ -302,9 +301,8 @@ basic_re:
 				| inline_flags {$$ = $1;}
 				| T_BACKTRACK_VERB
 				{
-					Valore val;
-					val.strVal = normalize_backtrack_verb($1);
-					if ( !val.strVal )
+					char *norm = normalize_backtrack_verb($1);
+					if ( !norm )
 					{
 						char szError[1024];
 						snprintf(szError, sizeof(szError), "verbo di controllo backtracking '(*%s)' non valido.\n", $1);
@@ -314,7 +312,7 @@ basic_re:
 						YYABORT;
 					}
 					free($1);
-					$$ = con(AST_BACKTRACK_VERB, val);
+					$$ = conStr(&yyget_extra(scanner)->arena, AST_BACKTRACK_VERB, norm);
 				}
 				;
 
@@ -322,9 +320,7 @@ inline_flags:
 				T_INLINE_FLAGS
 				{
 					apply_dupnames_flag(&yyget_extra(scanner)->dupNames, $1);
-					Valore val;
-					val.strVal = $1;
-					$$ = con(AST_INLINE_FLAGS, val);
+					$$ = conStr(&yyget_extra(scanner)->arena, AST_INLINE_FLAGS, $1);
 				}
 				;
 
@@ -333,31 +329,31 @@ anchor:
 				{
 					Valore val;
 					val.cVal = '^';
-					$$ = con(AST_ANCHOR_BEGIN, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_ANCHOR_BEGIN, val);
 				}
 				| T_EOL
 				{
 					Valore val;
 					val.cVal = '$';
-					$$ = con(AST_ANCHOR_END, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_ANCHOR_END, val);
 				}
 				| T_BOS
 				{
 					Valore val;
 					val.cVal = 'A';
-					$$ = con(AST_ANCHOR_STR_BEGIN, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_ANCHOR_STR_BEGIN, val);
 				}
 				| T_EOS
 				{
 					Valore val;
 					val.cVal = 'z';
-					$$ = con(AST_ANCHOR_STR_END, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_ANCHOR_STR_END, val);
 				}
 				| T_EOS_NL
 				{
 					Valore val;
 					val.cVal = 'Z';
-					$$ = con(AST_ANCHOR_STR_END_NL, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_ANCHOR_STR_END_NL, val);
 				}
 				;
 				
@@ -369,7 +365,7 @@ lookaround:		T_OPEN_POSITIVE_LOOKAHEAD
 				re T_RPAREN
 				{
 					pop_flags(yyget_extra(scanner));
-					$$ = opr(AST_POSITIVE_LOOKAHEAD, 1, $3);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_POSITIVE_LOOKAHEAD, 1, $3);
 				}
 				| T_OPEN_NEGATIVE_LOOKAHEAD
 				{
@@ -379,7 +375,7 @@ lookaround:		T_OPEN_POSITIVE_LOOKAHEAD
 				re T_RPAREN
 				{
 					pop_flags(yyget_extra(scanner));
-					$$ = opr(AST_NEGATIVE_LOOKAHEAD, 1, $3);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_NEGATIVE_LOOKAHEAD, 1, $3);
 				}
 				| T_OPEN_POSITIVE_LOOKBEHIND
 				{
@@ -389,7 +385,7 @@ lookaround:		T_OPEN_POSITIVE_LOOKAHEAD
 				re T_RPAREN
 				{
 					pop_flags(yyget_extra(scanner));
-					$$ = opr(AST_POSITIVE_LOOKBEHIND, 1, $3);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_POSITIVE_LOOKBEHIND, 1, $3);
 				}
 				| T_OPEN_NEGATIVE_LOOKBEHIND
 				{
@@ -399,35 +395,35 @@ lookaround:		T_OPEN_POSITIVE_LOOKAHEAD
 				re T_RPAREN
 				{
 					pop_flags(yyget_extra(scanner));
-					$$ = opr(AST_NEGATIVE_LOOKBEHIND, 1, $3);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_NEGATIVE_LOOKBEHIND, 1, $3);
 				}
 				;
 								
 star:
 				elementary_re T_STAR
-				{ $$ = opr(AST_STAR, 1, $1); }
+				{ $$ = opr(&yyget_extra(scanner)->arena, AST_STAR, 1, $1); }
 				| elementary_re T_STAR T_QUESTION
-				{ $$ = opr(AST_LAZY_STAR, 1, $1); }
+				{ $$ = opr(&yyget_extra(scanner)->arena, AST_LAZY_STAR, 1, $1); }
 				| elementary_re T_STAR T_PLUS
-				{ $$ = opr(AST_POSSESSIVE_STAR, 1, $1); }
+				{ $$ = opr(&yyget_extra(scanner)->arena, AST_POSSESSIVE_STAR, 1, $1); }
 				;
 								
 plus:
 				elementary_re T_PLUS
-				{ $$ = opr(AST_PLUS, 1, $1); }
+				{ $$ = opr(&yyget_extra(scanner)->arena, AST_PLUS, 1, $1); }
 				| elementary_re T_PLUS T_QUESTION
-				{ $$ = opr(AST_LAZY_PLUS, 1, $1); }
+				{ $$ = opr(&yyget_extra(scanner)->arena, AST_LAZY_PLUS, 1, $1); }
 				| elementary_re T_PLUS T_PLUS
-				{ $$ = opr(AST_POSSESSIVE_PLUS, 1, $1); }
+				{ $$ = opr(&yyget_extra(scanner)->arena, AST_POSSESSIVE_PLUS, 1, $1); }
 				;
 
 question:
 				elementary_re T_QUESTION
-				{ $$ = opr(AST_QUESTION, 1, $1); }
+				{ $$ = opr(&yyget_extra(scanner)->arena, AST_QUESTION, 1, $1); }
 				| elementary_re T_QUESTION T_QUESTION
-				{ $$ = opr(AST_LAZY_QUESTION, 1, $1); }
+				{ $$ = opr(&yyget_extra(scanner)->arena, AST_LAZY_QUESTION, 1, $1); }
 				| elementary_re T_QUESTION T_PLUS
-				{ $$ = opr(AST_POSSESSIVE_QUESTION, 1, $1); }
+				{ $$ = opr(&yyget_extra(scanner)->arena, AST_POSSESSIVE_QUESTION, 1, $1); }
 				;
 				
 reprange:
@@ -440,14 +436,13 @@ reprange:
 						char szError[1024];
 						snprintf(szError, sizeof(szError), "ripetizioni invertite: %d > %d.\n", $3, $5);
 						yyerror(&@5, scanner, pTree, szInput, countGroups, szError);
-						freeNode($1);
 						YYABORT;
 					}
 					val1.iVal = $3;
 					val2.iVal = $5;
-					p1 = con(AST_INTEGER, val1);
-					p2 = con(AST_INTEGER, val2);
-					$$ = opr(AST_REPRANGE, 3, p1, p2, $1);
+					p1 = con(&yyget_extra(scanner)->arena, AST_INTEGER, val1);
+					p2 = con(&yyget_extra(scanner)->arena, AST_INTEGER, val2);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_REPRANGE, 3, p1, p2, $1);
 				}
 				| elementary_re T_LBRACE T_INTEGER T_COMMA T_INTEGER T_RBRACE T_QUESTION
 				{
@@ -458,14 +453,13 @@ reprange:
 						char szError[1024];
 						snprintf(szError, sizeof(szError), "ripetizioni invertite: %d > %d.\n", $3, $5);
 						yyerror(&@5, scanner, pTree, szInput, countGroups, szError);
-						freeNode($1);
 						YYABORT;
 					}
 					val1.iVal = $3;
 					val2.iVal = $5;
-					p1 = con(AST_INTEGER, val1);
-					p2 = con(AST_INTEGER, val2);
-					$$ = opr(AST_LAZY_REPRANGE, 3, p1, p2, $1);
+					p1 = con(&yyget_extra(scanner)->arena, AST_INTEGER, val1);
+					p2 = con(&yyget_extra(scanner)->arena, AST_INTEGER, val2);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_LAZY_REPRANGE, 3, p1, p2, $1);
 				}
 				| elementary_re T_LBRACE T_INTEGER T_COMMA T_INTEGER T_RBRACE T_PLUS
 				{
@@ -476,14 +470,13 @@ reprange:
 						char szError[1024];
 						snprintf(szError, sizeof(szError), "ripetizioni invertite: %d > %d.\n", $3, $5);
 						yyerror(&@5, scanner, pTree, szInput, countGroups, szError);
-						freeNode($1);
 						YYABORT;
 					}
 					val1.iVal = $3;
 					val2.iVal = $5;
-					p1 = con(AST_INTEGER, val1);
-					p2 = con(AST_INTEGER, val2);
-					$$ = opr(AST_POSSESSIVE_REPRANGE, 3, p1, p2, $1);
+					p1 = con(&yyget_extra(scanner)->arena, AST_INTEGER, val1);
+					p2 = con(&yyget_extra(scanner)->arena, AST_INTEGER, val2);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_POSSESSIVE_REPRANGE, 3, p1, p2, $1);
 				}
 				| elementary_re T_LBRACE T_INTEGER T_RBRACE
 				{
@@ -491,9 +484,9 @@ reprange:
 					nodeType *p1, *p2;
 					val1.iVal = $3;
 					val2.iVal = $3;
-					p1 = con(AST_INTEGER, val1);
-					p2 = con(AST_INTEGER, val2);
-					$$ = opr(AST_REPRANGE, 3, p1, p2, $1);
+					p1 = con(&yyget_extra(scanner)->arena, AST_INTEGER, val1);
+					p2 = con(&yyget_extra(scanner)->arena, AST_INTEGER, val2);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_REPRANGE, 3, p1, p2, $1);
 				}
 				| elementary_re T_LBRACE T_INTEGER T_RBRACE T_QUESTION
 				{
@@ -501,9 +494,9 @@ reprange:
 					nodeType *p1, *p2;
 					val1.iVal = $3;
 					val2.iVal = $3;
-					p1 = con(AST_INTEGER, val1);
-					p2 = con(AST_INTEGER, val2);
-					$$ = opr(AST_LAZY_REPRANGE, 3, p1, p2, $1);
+					p1 = con(&yyget_extra(scanner)->arena, AST_INTEGER, val1);
+					p2 = con(&yyget_extra(scanner)->arena, AST_INTEGER, val2);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_LAZY_REPRANGE, 3, p1, p2, $1);
 				}
 				| elementary_re T_LBRACE T_INTEGER T_RBRACE T_PLUS
 				{
@@ -511,9 +504,9 @@ reprange:
 					nodeType *p1, *p2;
 					val1.iVal = $3;
 					val2.iVal = $3;
-					p1 = con(AST_INTEGER, val1);
-					p2 = con(AST_INTEGER, val2);
-					$$ = opr(AST_POSSESSIVE_REPRANGE, 3, p1, p2, $1);
+					p1 = con(&yyget_extra(scanner)->arena, AST_INTEGER, val1);
+					p2 = con(&yyget_extra(scanner)->arena, AST_INTEGER, val2);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_POSSESSIVE_REPRANGE, 3, p1, p2, $1);
 				}
 				| elementary_re T_LBRACE T_COMMA T_INTEGER T_RBRACE
 				{
@@ -521,9 +514,9 @@ reprange:
 					nodeType *p1, *p2;
 					val1.iVal = 0;
 					val2.iVal = $4;
-					p1 = con(AST_INTEGER, val1);
-					p2 = con(AST_INTEGER, val2);
-					$$ = opr(AST_REPRANGE, 3, p1, p2, $1);
+					p1 = con(&yyget_extra(scanner)->arena, AST_INTEGER, val1);
+					p2 = con(&yyget_extra(scanner)->arena, AST_INTEGER, val2);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_REPRANGE, 3, p1, p2, $1);
 				}
 				| elementary_re T_LBRACE T_COMMA T_INTEGER T_RBRACE T_QUESTION
 				{
@@ -531,9 +524,9 @@ reprange:
 					nodeType *p1, *p2;
 					val1.iVal = 0;
 					val2.iVal = $4;
-					p1 = con(AST_INTEGER, val1);
-					p2 = con(AST_INTEGER, val2);
-					$$ = opr(AST_LAZY_REPRANGE, 3, p1, p2, $1);
+					p1 = con(&yyget_extra(scanner)->arena, AST_INTEGER, val1);
+					p2 = con(&yyget_extra(scanner)->arena, AST_INTEGER, val2);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_LAZY_REPRANGE, 3, p1, p2, $1);
 				}
 				| elementary_re T_LBRACE T_COMMA T_INTEGER T_RBRACE T_PLUS
 				{
@@ -541,9 +534,9 @@ reprange:
 					nodeType *p1, *p2;
 					val1.iVal = 0;
 					val2.iVal = $4;
-					p1 = con(AST_INTEGER, val1);
-					p2 = con(AST_INTEGER, val2);
-					$$ = opr(AST_POSSESSIVE_REPRANGE, 3, p1, p2, $1);
+					p1 = con(&yyget_extra(scanner)->arena, AST_INTEGER, val1);
+					p2 = con(&yyget_extra(scanner)->arena, AST_INTEGER, val2);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_POSSESSIVE_REPRANGE, 3, p1, p2, $1);
 				}
 				| elementary_re T_LBRACE T_INTEGER T_COMMA T_RBRACE
 				{
@@ -551,9 +544,9 @@ reprange:
 					nodeType *p1, *p2;
 					val1.iVal = $3;
 					val2.iVal = -1;	/* senza limite */
-					p1 = con(AST_INTEGER, val1);
-					p2 = con(AST_INTEGER, val2);
-					$$ = opr(AST_REPRANGE, 3, p1, p2, $1);
+					p1 = con(&yyget_extra(scanner)->arena, AST_INTEGER, val1);
+					p2 = con(&yyget_extra(scanner)->arena, AST_INTEGER, val2);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_REPRANGE, 3, p1, p2, $1);
 				}
 				| elementary_re T_LBRACE T_INTEGER T_COMMA T_RBRACE T_QUESTION
 				{
@@ -561,9 +554,9 @@ reprange:
 					nodeType *p1, *p2;
 					val1.iVal = $3;
 					val2.iVal = -1;	/* senza limite */
-					p1 = con(AST_INTEGER, val1);
-					p2 = con(AST_INTEGER, val2);
-					$$ = opr(AST_LAZY_REPRANGE, 3, p1, p2, $1);
+					p1 = con(&yyget_extra(scanner)->arena, AST_INTEGER, val1);
+					p2 = con(&yyget_extra(scanner)->arena, AST_INTEGER, val2);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_LAZY_REPRANGE, 3, p1, p2, $1);
 				}
 				| elementary_re T_LBRACE T_INTEGER T_COMMA T_RBRACE T_PLUS
 				{
@@ -571,9 +564,9 @@ reprange:
 					nodeType *p1, *p2;
 					val1.iVal = $3;
 					val2.iVal = -1;	/* senza limite */
-					p1 = con(AST_INTEGER, val1);
-					p2 = con(AST_INTEGER, val2);
-					$$ = opr(AST_POSSESSIVE_REPRANGE, 3, p1, p2, $1);
+					p1 = con(&yyget_extra(scanner)->arena, AST_INTEGER, val1);
+					p2 = con(&yyget_extra(scanner)->arena, AST_INTEGER, val2);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_POSSESSIVE_REPRANGE, 3, p1, p2, $1);
 				}
 				;				
 					
@@ -596,7 +589,7 @@ elementary_re:
 					if ( $1 > *countGroups )
 						frAddGroup(&yyget_extra(scanner)->fwdRefs, $1, @1.first_line, @1.first_column, @1.last_column);
 					val.iVal = $1;
-					$$ = con(AST_RECURSE, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_RECURSE, val);
 				}
 				| conditional {$$ = $1;}
 				| T_REL_RECURSE
@@ -618,11 +611,10 @@ elementary_re:
 						frAddGroup(&yyget_extra(scanner)->fwdRefs, target, @1.first_line, @1.first_column, @1.last_column);
 					}
 					val.iVal = $1;
-					$$ = con(AST_REL_RECURSE, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_REL_RECURSE, val);
 				}
 				| T_NAMED_RECURSE
 				{
-					Valore val;
 					HashTable *pDati = NULL;
 					HashTable **ht = yyget_extra(scanner)->pHT_NamedGroups;
 					if ( (!ht || htFind(ht, $1, &pDati) == -1) &&
@@ -632,8 +624,7 @@ elementary_re:
 						free($1);
 						YYABORT;
 					}
-					val.strVal = $1;
-					$$ = con(AST_NAMED_RECURSE, val);
+					$$ = conStr(&yyget_extra(scanner)->arena, AST_NAMED_RECURSE, $1);
 				}
 
 group:
@@ -646,7 +637,7 @@ group:
 				re T_RPAREN
 				{
 					pop_flags(yyget_extra(scanner));
-					$$ = opr(AST_GROUP, 1, $3);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_GROUP, 1, $3);
 				}
 				| T_OPEN_NONCAP_GROUP
 				{
@@ -656,7 +647,7 @@ group:
 				re T_RPAREN
 				{
 					pop_flags(yyget_extra(scanner));
-					$$ = opr(AST_NONCAP_GROUP, 1, $3);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_NONCAP_GROUP, 1, $3);
 				}
 				| T_OPEN_NAMED_GROUP
 				{
@@ -683,12 +674,10 @@ group:
 				}
 				re T_RPAREN
 				{
-					Valore val;
 					nodeType *pName;
 					pop_flags(yyget_extra(scanner));
-					val.strVal = $1;
-					pName = con(AST_GROUP_NAME, val);
-					$$ = opr(AST_NAMED_GROUP, 2, pName, $3);
+					pName = conStr(&yyget_extra(scanner)->arena, AST_GROUP_NAME, $1);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_NAMED_GROUP, 2, pName, $3);
 				}
 				| T_OPEN_FLAGS_GROUP
 				{
@@ -699,12 +688,10 @@ group:
 				}
 				re T_RPAREN
 				{
-					Valore val;
 					nodeType *pFlags;
 					pop_flags(yyget_extra(scanner));
-					val.strVal = $1;
-					pFlags = con(AST_INLINE_FLAGS, val);
-					$$ = opr(AST_FLAGS_GROUP, 2, pFlags, $3);
+					pFlags = conStr(&yyget_extra(scanner)->arena, AST_INLINE_FLAGS, $1);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_FLAGS_GROUP, 2, pFlags, $3);
 				}
 				| T_OPEN_ATOMIC_GROUP
 				{
@@ -714,7 +701,7 @@ group:
 				re T_RPAREN
 				{
 					pop_flags(yyget_extra(scanner));
-					$$ = opr(AST_ATOMIC_GROUP, 1, $3);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_ATOMIC_GROUP, 1, $3);
 				}
 				;
 				
@@ -723,7 +710,7 @@ any:
 				{
 					Valore val;
 					val.cVal = '.';
-					$$ = con(AST_ANY, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_ANY, val);
 				}				
 				;
 				
@@ -732,7 +719,7 @@ unicode_any:
 				{
 					Valore val;
 					val.cVal = '.';
-					$$ = con(AST_UNICODE_ANY, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_ANY, val);
 				}				
 				;
 				
@@ -741,27 +728,15 @@ unicode_prop:
 				{
 					Valore val;
 					val.iVal = $2;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}								
 				| T_UNICODE_START T_UNICODE_SCRIPT
-				{					
-					Valore val;
-					int len;					
-					len = strlen($2);
-					val.strVal = malloc(sizeof(char) * (len + 1));
-					strncpy(val.strVal, $2, len + 1);
-					free($2);
-					$$ = con(AST_UNICODE_SCRIPT, val);					
-				}												
+				{
+					$$ = conStr(&yyget_extra(scanner)->arena, AST_UNICODE_SCRIPT, $2);
+				}
 				| T_UNICODE_START T_UNICODE_BLOCK
-				{					
-					Valore val;
-					int len;					
-					len = strlen($2);
-					val.strVal = malloc(sizeof(char) * (len + 1));
-					strncpy(val.strVal, $2, len + 1);
-					free($2);
-					$$ = con(AST_UNICODE_BLOCK, val);					
+				{
+					$$ = conStr(&yyget_extra(scanner)->arena, AST_UNICODE_BLOCK, $2);
 				}																
 				| T_UNICODE_START T_UNICODE_INVALID
 				{
@@ -779,27 +754,15 @@ unicode_prop_neg:
 				{
 					Valore val;
 					val.iVal = $2;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}
 				| T_UNICODE_START_NEG T_UNICODE_SCRIPT_NEG
 				{
-					Valore val;
-					int len;					
-					len = strlen($2);
-					val.strVal = malloc(sizeof(char) * (len + 1));
-					strncpy(val.strVal, $2, len + 1);
-					free($2);
-					$$ = con(AST_UNICODE_SCRIPT_NEG, val);
+					$$ = conStr(&yyget_extra(scanner)->arena, AST_UNICODE_SCRIPT_NEG, $2);
 				}
 				| T_UNICODE_START_NEG T_UNICODE_BLOCK_NEG
 				{
-					Valore val;
-					int len;					
-					len = strlen($2);
-					val.strVal = malloc(sizeof(char) * (len + 1));
-					strncpy(val.strVal, $2, len + 1);
-					free($2);
-					$$ = con(AST_UNICODE_BLOCK_NEG, val);
+					$$ = conStr(&yyget_extra(scanner)->arena, AST_UNICODE_BLOCK_NEG, $2);
 				}																			
 				| T_UNICODE_START_NEG T_UNICODE_INVALID
 				{
@@ -834,7 +797,7 @@ backref:
 					}
 					if ($1 > *countGroups )
 						frAddGroup(&yyget_extra(scanner)->fwdRefs, $1, @1.first_line, @1.first_column, @1.last_column);
-					$$ = con(AST_BACKREF, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_BACKREF, val);
 				}
 				| T_G_BACKREF
 				{
@@ -842,7 +805,7 @@ backref:
 					val.iVal = $1;
 					if ($1 > *countGroups )
 						frAddGroup(&yyget_extra(scanner)->fwdRefs, $1, @1.first_line, @1.first_column, @1.last_column);
-					$$ = con(AST_BACKREF, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_BACKREF, val);
 				}
 				| T_REL_BACKREF
 				{
@@ -868,12 +831,11 @@ backref:
 						target.iVal = ($1 > INT_MAX - *countGroups) ? INT_MAX : *countGroups + $1;
 						frAddGroup(&yyget_extra(scanner)->fwdRefs, target.iVal, @1.first_line, @1.first_column, @1.last_column);
 					}
-					pOffset = con(AST_INTEGER, offset);
-					$$ = opr(AST_REL_BACKREF, 2, pOffset, con(AST_INTEGER, target));
+					pOffset = con(&yyget_extra(scanner)->arena, AST_INTEGER, offset);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_REL_BACKREF, 2, pOffset, con(&yyget_extra(scanner)->arena, AST_INTEGER, target));
 				}
 				| T_NAMED_BACKREF
 				{
-					Valore val;
 					HashTable *pDati = NULL;
 					HashTable **ht = yyget_extra(scanner)->pHT_NamedGroups;
 					if ( (!ht || htFind(ht, $1, &pDati) == -1) &&
@@ -886,8 +848,7 @@ backref:
 						$$ = NULL;
 						YYABORT;
 					}
-					val.strVal = $1;
-					$$ = con(AST_NAMED_BACKREF, val);
+					$$ = conStr(&yyget_extra(scanner)->arena, AST_NAMED_BACKREF, $1);
 				}				
 				;
 								
@@ -896,13 +857,13 @@ char:
 				{
 					Valore val;
 					memcpy(val.utf8Val, $1, sizeof(val.utf8Val));
-					$$ = con(AST_CHAR, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_CHAR, val);
 				}
 				| T_SPECIAL
 				{
 					Valore val;
 					val.cVal = $1;
-					$$ = con(AST_SPECIALCHAR, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_SPECIALCHAR, val);
 				}
 
 				| T_POSIX_UNKNOWN
@@ -935,7 +896,7 @@ char:
 				{
 					Valore val;
 					val.cVal = $1;
-					$$ = con(AST_CONTROL_CHAR, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_CONTROL_CHAR, val);
 				}							
 				;
 				
@@ -944,49 +905,28 @@ nul:
 				{
 					Valore val;
 					val.cVal = $1;
-					$$ = con(AST_NUL, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_NUL, val);
 				}
 				;
 				
 octal:
 				T_OCTAL
 				{
-					Valore val;
-					int len;
-					
-					len = strlen($1);
-					val.strVal = malloc(sizeof(char) * (len + 1));
-					strncpy(val.strVal, $1, len + 1);
-					free($1);
-					$$ = con(AST_OCTAL, val);
+					$$ = conStr(&yyget_extra(scanner)->arena, AST_OCTAL, $1);
 				}
 				;
 				
 hex:
 				T_HEX
 				{
-					Valore val;
-					int len;
-					
-					len = strlen($1);
-					val.strVal = malloc(sizeof(char) * (len + 1));
-					strncpy(val.strVal, $1, len + 1);
-					free($1);
-					$$ = con(AST_HEX, val);
+					$$ = conStr(&yyget_extra(scanner)->arena, AST_HEX, $1);
 				}
 				;
 				
 unicode:
 				T_UNICODE
 				{
-					Valore val;
-					int len;
-					
-					len = strlen($1);
-					val.strVal = malloc(sizeof(char) * (len + 1));
-					strncpy(val.strVal, $1, len + 1);
-					free($1);
-					$$ = con(AST_UNICODE, val);
+					$$ = conStr(&yyget_extra(scanner)->arena, AST_UNICODE, $1);
 				}
 				;
 								
@@ -998,20 +938,20 @@ set:
 positive_set:
 				T_BEGIN_POS_SET set_items T_END_SET
 				{
-					$$ = opr(AST_POSITIVE_SET, 1, $2);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_POSITIVE_SET, 1, $2);
 				}
 				;
 				
 negative_set:
 				T_BEGIN_NEG_SET set_items T_END_SET
 				{
-					$$ = opr(AST_NEGATIVE_SET, 1, $2);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_NEGATIVE_SET, 1, $2);
 				}
 				;
 				
 set_items:
 				set_item { $$ = $1; }
-				| set_items set_item { $$ = opr(AST_SET_ITEMS, 2, $1, $2); }
+				| set_items set_item { $$ = opr(&yyget_extra(scanner)->arena, AST_SET_ITEMS, 2, $1, $2); }
 				;
 				
 range_endpoint:
@@ -1023,20 +963,20 @@ range_endpoint:
 				;
 
 posix_char:
-				T_POSIX_ALNUM { Valore val; val.cVal = $1; $$ = con(AST_POSIX_ALNUM, val); }
-				| T_POSIX_ALPHA { Valore val; val.cVal = $1; $$ = con(AST_POSIX_ALPHA, val); }
-				| T_POSIX_ASCII { Valore val; val.cVal = $1; $$ = con(AST_POSIX_ASCII, val); }
-				| T_POSIX_BLANK { Valore val; val.cVal = $1; $$ = con(AST_POSIX_BLANK, val); }
-				| T_POSIX_CNTRL { Valore val; val.cVal = $1; $$ = con(AST_POSIX_CNTRL, val); }
-				| T_POSIX_DIGIT { Valore val; val.cVal = $1; $$ = con(AST_POSIX_DIGIT, val); }
-				| T_POSIX_GRAPH { Valore val; val.cVal = $1; $$ = con(AST_POSIX_GRAPH, val); }
-				| T_POSIX_LOWER { Valore val; val.cVal = $1; $$ = con(AST_POSIX_LOWER, val); }
-				| T_POSIX_PRINT { Valore val; val.cVal = $1; $$ = con(AST_POSIX_PRINT, val); }
-				| T_POSIX_PUNCT { Valore val; val.cVal = $1; $$ = con(AST_POSIX_PUNCT, val); }
-				| T_POSIX_SPACE { Valore val; val.cVal = $1; $$ = con(AST_POSIX_SPACE, val); }
-				| T_POSIX_UPPER { Valore val; val.cVal = $1; $$ = con(AST_POSIX_UPPER, val); }
-				| T_POSIX_WORD { Valore val; val.cVal = $1; $$ = con(AST_POSIX_WORD, val); }
-				| T_POSIX_XDIGIT { Valore val; val.cVal = $1; $$ = con(AST_POSIX_XDIGIT, val); }
+				T_POSIX_ALNUM { Valore val; val.cVal = $1; $$ = con(&yyget_extra(scanner)->arena, AST_POSIX_ALNUM, val); }
+				| T_POSIX_ALPHA { Valore val; val.cVal = $1; $$ = con(&yyget_extra(scanner)->arena, AST_POSIX_ALPHA, val); }
+				| T_POSIX_ASCII { Valore val; val.cVal = $1; $$ = con(&yyget_extra(scanner)->arena, AST_POSIX_ASCII, val); }
+				| T_POSIX_BLANK { Valore val; val.cVal = $1; $$ = con(&yyget_extra(scanner)->arena, AST_POSIX_BLANK, val); }
+				| T_POSIX_CNTRL { Valore val; val.cVal = $1; $$ = con(&yyget_extra(scanner)->arena, AST_POSIX_CNTRL, val); }
+				| T_POSIX_DIGIT { Valore val; val.cVal = $1; $$ = con(&yyget_extra(scanner)->arena, AST_POSIX_DIGIT, val); }
+				| T_POSIX_GRAPH { Valore val; val.cVal = $1; $$ = con(&yyget_extra(scanner)->arena, AST_POSIX_GRAPH, val); }
+				| T_POSIX_LOWER { Valore val; val.cVal = $1; $$ = con(&yyget_extra(scanner)->arena, AST_POSIX_LOWER, val); }
+				| T_POSIX_PRINT { Valore val; val.cVal = $1; $$ = con(&yyget_extra(scanner)->arena, AST_POSIX_PRINT, val); }
+				| T_POSIX_PUNCT { Valore val; val.cVal = $1; $$ = con(&yyget_extra(scanner)->arena, AST_POSIX_PUNCT, val); }
+				| T_POSIX_SPACE { Valore val; val.cVal = $1; $$ = con(&yyget_extra(scanner)->arena, AST_POSIX_SPACE, val); }
+				| T_POSIX_UPPER { Valore val; val.cVal = $1; $$ = con(&yyget_extra(scanner)->arena, AST_POSIX_UPPER, val); }
+				| T_POSIX_WORD { Valore val; val.cVal = $1; $$ = con(&yyget_extra(scanner)->arena, AST_POSIX_WORD, val); }
+				| T_POSIX_XDIGIT { Valore val; val.cVal = $1; $$ = con(&yyget_extra(scanner)->arena, AST_POSIX_XDIGIT, val); }
 				;
 
 cond_head:
@@ -1048,7 +988,7 @@ cond_head:
 					if ( !push_flags(yyget_extra(scanner)) )
 					{ yyerror(&@1, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); YYABORT; }
 					val.iVal = $1;
-					$$ = con(AST_COND_GROUP_NUM, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_COND_GROUP_NUM, val);
 				}
 				| T_OPEN_COND_REL
 				{
@@ -1071,11 +1011,10 @@ cond_head:
 					if ( !push_flags(yyget_extra(scanner)) )
 					{ yyerror(&@1, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); YYABORT; }
 					val.iVal = $1;
-					$$ = con(AST_COND_GROUP_REL, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_COND_GROUP_REL, val);
 				}
 				| T_OPEN_COND_NAME
 				{
-					Valore val;
 					HashTable *pDati = NULL;
 					HashTable **ht = yyget_extra(scanner)->pHT_NamedGroups;
 					int rGroup = parse_cond_r_group($1);
@@ -1089,12 +1028,10 @@ cond_head:
 					}
 					if ( !push_flags(yyget_extra(scanner)) )
 					{ yyerror(&@1, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); free($1); YYABORT; }
-					val.strVal = $1;
-					$$ = con(AST_COND_GROUP_NAME, val);
+					$$ = conStr(&yyget_extra(scanner)->arena, AST_COND_GROUP_NAME, $1);
 				}
 				| T_OPEN_COND_QUOTED_NAME
 				{
-					Valore val;
 					HashTable *pDati = NULL;
 					HashTable **ht = yyget_extra(scanner)->pHT_NamedGroups;
 					if ( (!ht || htFind(ht, $1, &pDati) == -1) &&
@@ -1106,8 +1043,7 @@ cond_head:
 					}
 					if ( !push_flags(yyget_extra(scanner)) )
 					{ yyerror(&@1, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); free($1); YYABORT; }
-					val.strVal = $1;
-					$$ = con(AST_COND_GROUP_NAME, val);
+					$$ = conStr(&yyget_extra(scanner)->arena, AST_COND_GROUP_NAME, $1);
 				}
 				| T_OPEN_COND_RECURSE
 				{
@@ -1115,11 +1051,10 @@ cond_head:
 					if ( !push_flags(yyget_extra(scanner)) )
 					{ yyerror(&@1, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); YYABORT; }
 					val.iVal = 0;
-					$$ = con(AST_COND_RECURSE, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_COND_RECURSE, val);
 				}
 				| T_OPEN_COND_NAMED_RECURSE
 				{
-					Valore val;
 					HashTable *pDati = NULL;
 					HashTable **ht = yyget_extra(scanner)->pHT_NamedGroups;
 					if ( (!ht || htFind(ht, $1, &pDati) == -1) &&
@@ -1131,8 +1066,7 @@ cond_head:
 					}
 					if ( !push_flags(yyget_extra(scanner)) )
 					{ yyerror(&@1, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); free($1); YYABORT; }
-					val.strVal = $1;
-					$$ = con(AST_COND_NAMED_RECURSE, val);
+					$$ = conStr(&yyget_extra(scanner)->arena, AST_COND_NAMED_RECURSE, $1);
 				}
 				| T_OPEN_COND_DEFINE
 				{
@@ -1140,7 +1074,7 @@ cond_head:
 					if ( !push_flags(yyget_extra(scanner)) )
 					{ yyerror(&@1, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); YYABORT; }
 					val.iVal = 0;
-					$$ = con(AST_COND_DEFINE, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_COND_DEFINE, val);
 				}
 				| T_OPEN_COND_POS_LA
 				{
@@ -1149,7 +1083,7 @@ cond_head:
 				}
 				re T_RPAREN
 				{
-					$$ = opr(AST_POSITIVE_LOOKAHEAD, 1, $3);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_POSITIVE_LOOKAHEAD, 1, $3);
 				}
 				| T_OPEN_COND_NEG_LA
 				{
@@ -1158,7 +1092,7 @@ cond_head:
 				}
 				re T_RPAREN
 				{
-					$$ = opr(AST_NEGATIVE_LOOKAHEAD, 1, $3);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_NEGATIVE_LOOKAHEAD, 1, $3);
 				}
 				| T_OPEN_COND_POS_LB
 				{
@@ -1167,7 +1101,7 @@ cond_head:
 				}
 				re T_RPAREN
 				{
-					$$ = opr(AST_POSITIVE_LOOKBEHIND, 1, $3);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_POSITIVE_LOOKBEHIND, 1, $3);
 				}
 				| T_OPEN_COND_NEG_LB
 				{
@@ -1176,7 +1110,7 @@ cond_head:
 				}
 				re T_RPAREN
 				{
-					$$ = opr(AST_NEGATIVE_LOOKBEHIND, 1, $3);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_NEGATIVE_LOOKBEHIND, 1, $3);
 				}
 				;
 
@@ -1184,7 +1118,7 @@ conditional:
 				cond_head branch T_RPAREN
 				{
 					pop_flags(yyget_extra(scanner));
-					$$ = opr(AST_CONDITIONAL, 2, $1, $2);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_CONDITIONAL, 2, $1, $2);
 				}
 				| cond_head branch T_OR branch T_RPAREN
 				{
@@ -1192,12 +1126,9 @@ conditional:
 					if ( $1->type == typeCon && $1->type1 == AST_COND_DEFINE )
 					{
 						yyerror(&@3, scanner, pTree, szInput, countGroups, "condizione DEFINE non ammette un ramo 'altrimenti'.\n");
-						freeNode($1);
-						freeNode($2);
-						freeNode($4);
 						YYABORT;
 					}
-					$$ = opr(AST_CONDITIONAL, 3, $1, $2, $4);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_CONDITIONAL, 3, $1, $2, $4);
 				}
 				;
 
@@ -1207,7 +1138,7 @@ range_seq:
 				{
 					Valore val;
 					strcpy(val.utf8Val, "-");
-					$$ = opr(AST_SET_ITEMS, 2, $1, con(AST_CHAR, val));
+					$$ = opr(&yyget_extra(scanner)->arena, AST_SET_ITEMS, 2, $1, con(&yyget_extra(scanner)->arena, AST_CHAR, val));
 				}
 				;
 
@@ -1217,7 +1148,7 @@ posix_seq:
 				{
 					Valore val;
 					strcpy(val.utf8Val, "-");
-					$$ = opr(AST_SET_ITEMS, 2, $1, con(AST_CHAR, val));
+					$$ = opr(&yyget_extra(scanner)->arena, AST_SET_ITEMS, 2, $1, con(&yyget_extra(scanner)->arena, AST_CHAR, val));
 				}
 				;
 
@@ -1238,8 +1169,6 @@ range:
 					if ( !node_codepoint($1, &cp1) || !node_codepoint($3, &cp2) )
 					{
 						yyerror(&@2, scanner, pTree, szInput, countGroups, "range non valido con classe di caratteri.\n");
-						freeNode($1);
-						freeNode($3);
 						YYABORT;
 					}
 					if ( cp1 > cp2 )
@@ -1252,35 +1181,33 @@ range:
 							snprintf(szError, sizeof(szError), "range invertito: U+%04X > U+%04X.\n",
 									cp1, cp2);
 						yyerror(&@2, scanner, pTree, szInput, countGroups, szError);
-						freeNode($1);
-						freeNode($3);
 						YYABORT;
 					}
-					$$ = opr(AST_RANGE, 2, $1, $3);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_RANGE, 2, $1, $3);
 				}
 				| unicode_prop T_RANGE unicode_prop
 				{
-					$$ = opr(AST_RANGE, 2, $1, $3);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_RANGE, 2, $1, $3);
 				}
 				| unicode_prop T_RANGE range_endpoint
 				{
-					$$ = opr(AST_RANGE, 2, $1, $3);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_RANGE, 2, $1, $3);
 				}
 				| range_endpoint T_RANGE unicode_prop
 				{
-					$$ = opr(AST_RANGE, 2, $1, $3);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_RANGE, 2, $1, $3);
 				}
 				| unicode_prop_neg T_RANGE unicode_prop_neg
 				{
-					$$ = opr(AST_RANGE, 2, $1, $3);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_RANGE, 2, $1, $3);
 				}
 				| unicode_prop_neg T_RANGE range_endpoint
 				{
-					$$ = opr(AST_RANGE, 2, $1, $3);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_RANGE, 2, $1, $3);
 				}
 				| range_endpoint T_RANGE unicode_prop_neg
 				{
-					$$ = opr(AST_RANGE, 2, $1, $3);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_RANGE, 2, $1, $3);
 				}
 				;
 				

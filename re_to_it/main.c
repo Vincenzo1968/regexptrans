@@ -22,7 +22,6 @@
 
 #include <stdio.h>
 #include <stdlib.h>
-#include <malloc.h>
 #include <string.h>
 
 #include "symtab.h"
@@ -829,10 +828,8 @@ static nodeType* extractAnchor(nodeType *pTree, int anchorType, int side, int *b
 		pParent = *ppNode;
 		if ( pParent->u.opr.op[side]->type == typeCon && pParent->u.opr.op[side]->type1 == anchorType )
 		{
-			/* la concatenazione viene sostituita dall'altro suo operando */
+			/* la concatenazione viene sostituita dall'altro suo operando (l'arena libera tutto a fine main) */
 			*ppNode = pParent->u.opr.op[1 - side];
-			freeNode(pParent->u.opr.op[side]);
-			free(pParent);
 			*bFound = 1;
 			break;
 		}
@@ -864,6 +861,7 @@ int main ( int argc, char * argv[] )
 	lexParam.flagsStack = NULL;
 	lexParam.flagsDepth = 0;
 	lexParam.flagsCap = 0;
+	arenaInit(&lexParam.arena, 4096);
 	
 	if ( argc != 2 )
 	{
@@ -950,7 +948,7 @@ uscita:
 	if ( scanner )
 		yylex_destroy(scanner);
 		
-	freeNode(pTree);
+	arenaFree(&lexParam.arena);
 	
 	free(strNew);
 	

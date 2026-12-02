@@ -22,7 +22,6 @@
 
 #include <stdio.h>
 #include <stdlib.h>
-#include <malloc.h>
 #include <string.h>
 
 #include "symtab.h"
@@ -826,6 +825,7 @@ int main ( int argc, char * argv[] )
 	lexParam.flagsStack = NULL;
 	lexParam.flagsDepth = 0;
 	lexParam.flagsCap = 0;
+	arenaInit(&lexParam.arena, 4096);
 	
 	if ( argc != 2 )
 	{
@@ -906,7 +906,7 @@ uscita:
 	if ( scanner )
 		yylex_destroy(scanner);
 		
-	freeNode(pTree);
+	arenaFree(&lexParam.arena);
 		
 	return exitCode;
 }

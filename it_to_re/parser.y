@@ -162,7 +162,7 @@ static char *build_backtrack_verb(const char *verb, const char *name)
     nodeType *nPtr;
 };
 
-%destructor { freeNode($$); } <nPtr>
+%destructor { UNUSED($$); } <nPtr>
 %destructor { free($$); } <strValue>
 
 %token T_KW_OPPURE T_KW_SEGUITO T_KW_PRECEDUTO T_KW_DA T_KW_DEL T_KW_A T_KW_AL T_KW_DI T_KW_ZERO T_KW_O T_KW_PIU T_KW_UNO T_KW_UNA 
@@ -228,7 +228,6 @@ goal:			re
 						location.first_column = where.firstColumn;
 						location.last_column = where.lastColumn;
 						yyerror(&location, scanner, pTree, szInput, countGroups, szError);
-						freeNode($1);
 						$$ = NULL;
 						YYABORT;
 					}
@@ -241,25 +240,25 @@ re:
 				branch { $$ = $1; }
 				| re T_KW_OPPURE branch
 				{
-					$$ = opr(AST_OR, 2, $1, $3);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_OR, 2, $1, $3);
 				}
 				| T_KW_LINEA T_KW_VUOTA
 				{
 					Valore val;
 					val.iVal = 1;
-					$$ = con(AST_VOID_LINE, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_VOID_LINE, val);
 				}
 				| T_KW_ALL T_APICE T_KW_INIZIO T_KW_E T_KW_ALLA T_KW_FINE T_KW_DELLA T_KW_LINEA T_COLON simple_re
 				{
-					$$ = opr(AST_BEGIN_END, 1, $10);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_BEGIN_END, 1, $10);
 				}
 				| T_KW_ALL T_APICE T_KW_INIZIO T_KW_DELLA T_KW_LINEA T_COLON simple_re
 				{
-					$$ = opr(AST_BEGIN, 1, $7);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_BEGIN, 1, $7);
 				}
 				| T_KW_ALLA T_KW_FINE T_KW_DELLA T_KW_LINEA T_COLON simple_re
 				{
-					$$ = opr(AST_END, 1, $6);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_END, 1, $6);
 				}
 				;
 
@@ -268,12 +267,12 @@ branch:
 				{
 					Valore val;
 					val.iVal = 0;
-					$$ = con(AST_EMPTY, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_EMPTY, val);
 				}
 				| simple_re { $$ = $1; }
 				| simple_re T_KW_MA T_KW_IL T_KW_MATCH T_KW_RESTITUITO T_KW_SARA simple_re
 				{
-					$$ = opr(AST_KAPPA, 2, $1, $7);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_KAPPA, 2, $1, $7);
 				}
 				;
 				
@@ -285,11 +284,11 @@ simple_re:
 concatenation:
 				simple_re basic_re
 				{
-					$$ = opr(AST_CONCATENATION, 2, $1, $2);					
+					$$ = opr(&yyget_extra(scanner)->arena, AST_CONCATENATION, 2, $1, $2);					
 				}
 				| simple_re T_KW_SEGUITO T_KW_DA basic_re
 				{
-					$$ = opr(AST_CONCATENATION, 2, $1, $4);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_CONCATENATION, 2, $1, $4);
 				}
 				;
 				
@@ -322,7 +321,7 @@ cond_head:
 					if ( !push_flags(yyget_extra(scanner)) )
 					{ yyerror(&@3, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); YYABORT; }
 					val.iVal = $3;
-					$$ = con(AST_COND_GROUP_REL, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_COND_GROUP_REL, val);
 				}
 				| T_KW_GRUPPO T_INTEGER
 				{
@@ -339,11 +338,10 @@ cond_head:
 					if ( !push_flags(yyget_extra(scanner)) )
 					{ yyerror(&@2, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); YYABORT; }
 					val.iVal = $2;
-					$$ = con(AST_COND_GROUP_NUM, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_COND_GROUP_NUM, val);
 				}
 				| T_KW_GRUPPO group_name
 				{
-					Valore val;
 					HashTable *pDati = NULL;
 					HashTable **ht = yyget_extra(scanner)->pHT_NamedGroups;
 					int rGroup = parse_cond_r_group($2);
@@ -357,8 +355,7 @@ cond_head:
 					}
 					if ( !push_flags(yyget_extra(scanner)) )
 					{ yyerror(&@2, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); free($2); YYABORT; }
-					val.strVal = $2;
-					$$ = con(AST_COND_GROUP_NAME, val);
+					$$ = conStr(&yyget_extra(scanner)->arena, AST_COND_GROUP_NAME, $2);
 				}
 				| T_KW_RICORSIONE
 				{
@@ -366,11 +363,10 @@ cond_head:
 					if ( !push_flags(yyget_extra(scanner)) )
 					{ yyerror(&@1, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); YYABORT; }
 					val.iVal = 0;
-					$$ = con(AST_COND_RECURSE, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_COND_RECURSE, val);
 				}
 				| T_KW_RICORSIONE T_KW_GRUPPO group_name
 				{
-					Valore val;
 					HashTable *pDati = NULL;
 					HashTable **ht = yyget_extra(scanner)->pHT_NamedGroups;
 					if ( (!ht || htFind(ht, $3, &pDati) == -1) &&
@@ -382,8 +378,7 @@ cond_head:
 					}
 					if ( !push_flags(yyget_extra(scanner)) )
 					{ yyerror(&@3, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); free($3); YYABORT; }
-					val.strVal = $3;
-					$$ = con(AST_COND_NAMED_RECURSE, val);
+					$$ = conStr(&yyget_extra(scanner)->arena, AST_COND_NAMED_RECURSE, $3);
 				}
 				| T_KW_DEFINE
 				{
@@ -391,12 +386,12 @@ cond_head:
 					if ( !push_flags(yyget_extra(scanner)) )
 					{ yyerror(&@1, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); YYABORT; }
 					val.iVal = 0;
-					$$ = con(AST_COND_DEFINE, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_COND_DEFINE, val);
 				}
 				| lookaround
 				{
 					if ( !push_flags(yyget_extra(scanner)) )
-					{ yyerror(&@1, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); freeNode($1); YYABORT; }
+					{ yyerror(&@1, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); YYABORT; }
 					$$ = $1;
 				}
 				;
@@ -405,7 +400,7 @@ conditional:
 				T_KW_SE T_KW_CONDIZIONE T_LPAREN cond_head T_RPAREN T_KW_ALLORA T_LPAREN re T_RPAREN
 				{
 					pop_flags(yyget_extra(scanner));
-					$$ = opr(AST_CONDITIONAL, 2, $4, $8);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_CONDITIONAL, 2, $4, $8);
 				}
 				| T_KW_SE T_KW_CONDIZIONE T_LPAREN cond_head T_RPAREN T_KW_ALLORA T_LPAREN re T_RPAREN T_KW_ALTRIMENTI T_LPAREN re T_RPAREN
 				{
@@ -413,19 +408,15 @@ conditional:
 					if ( $4->type == typeCon && $4->type1 == AST_COND_DEFINE )
 					{
 						yyerror(&@10, scanner, pTree, szInput, countGroups, "condizione DEFINE non ammette un ramo 'altrimenti'.\n");
-						freeNode($4);
-						freeNode($8);
-						freeNode($12);
 						YYABORT;
 					}
-					$$ = opr(AST_CONDITIONAL, 3, $4, $8, $12);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_CONDITIONAL, 3, $4, $8, $12);
 				}
 				;
 
 inline_flags:
 				T_KW_OPZIONI group_name
 				{
-					Valore val;
 					if ( !is_valid_flags($2) )
 					{
 						char szError[1024];
@@ -436,8 +427,7 @@ inline_flags:
 						YYABORT;
 					}
 					apply_dupnames_flag(&yyget_extra(scanner)->dupNames, $2);
-					val.strVal = $2;
-					$$ = con(AST_INLINE_FLAGS, val);
+					$$ = conStr(&yyget_extra(scanner)->arena, AST_INLINE_FLAGS, $2);
 				}
 				;
 				
@@ -446,31 +436,31 @@ anchor:
 				{
 					Valore val;
 					val.cVal = '^';
-					$$ = con(AST_ANCHOR_BEGIN, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_ANCHOR_BEGIN, val);
 				}
 				| T_KW_FINE T_KW_DELLA T_KW_LINEA
 				{
 					Valore val;
 					val.cVal = '$';
-					$$ = con(AST_ANCHOR_END, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_ANCHOR_END, val);
 				}
 				| T_KW_INIZIO T_KW_ASSOLUTO T_KW_DELLA T_KW_STRINGA
 				{
 					Valore val;
 					val.cVal = 'A';
-					$$ = con(AST_ANCHOR_STR_BEGIN, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_ANCHOR_STR_BEGIN, val);
 				}
 				| T_KW_FINE T_KW_ASSOLUTA T_KW_DELLA T_KW_STRINGA
 				{
 					Valore val;
 					val.cVal = 'z';
-					$$ = con(AST_ANCHOR_STR_END, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_ANCHOR_STR_END, val);
 				}
 				| T_KW_FINE T_KW_DELLA T_KW_STRINGA
 				{
 					Valore val;
 					val.cVal = 'Z';
-					$$ = con(AST_ANCHOR_STR_END_NL, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_ANCHOR_STR_END_NL, val);
 				}
 				;
 				
@@ -482,7 +472,7 @@ lookaround:		T_KW_SE T_KW_E T_KW_SOLO T_KW_SE T_KW_SEGUITO T_KW_DA T_LPAREN
 				re T_RPAREN
 				{
 					pop_flags(yyget_extra(scanner));
-					$$ = opr(AST_POSITIVE_LOOKAHEAD, 1, $9);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_POSITIVE_LOOKAHEAD, 1, $9);
 				}
 				| T_KW_SE T_KW_E T_KW_SOLO T_KW_SE T_KW_NON T_KW_SEGUITO T_KW_DA T_LPAREN
 				{
@@ -492,7 +482,7 @@ lookaround:		T_KW_SE T_KW_E T_KW_SOLO T_KW_SE T_KW_SEGUITO T_KW_DA T_LPAREN
 				re T_RPAREN
 				{
 					pop_flags(yyget_extra(scanner));
-					$$ = opr(AST_NEGATIVE_LOOKAHEAD, 1, $10);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_NEGATIVE_LOOKAHEAD, 1, $10);
 				}
 				| T_KW_SE T_KW_E T_KW_SOLO T_KW_SE T_KW_PRECEDUTO T_KW_DA T_LPAREN
 				{
@@ -502,7 +492,7 @@ lookaround:		T_KW_SE T_KW_E T_KW_SOLO T_KW_SE T_KW_SEGUITO T_KW_DA T_LPAREN
 				re T_RPAREN
 				{
 					pop_flags(yyget_extra(scanner));
-					$$ = opr(AST_POSITIVE_LOOKBEHIND, 1, $9);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_POSITIVE_LOOKBEHIND, 1, $9);
 				}
 				| T_KW_SE T_KW_E T_KW_SOLO T_KW_SE T_KW_NON T_KW_PRECEDUTO T_KW_DA T_LPAREN
 				{
@@ -512,52 +502,52 @@ lookaround:		T_KW_SE T_KW_E T_KW_SOLO T_KW_SE T_KW_SEGUITO T_KW_DA T_LPAREN
 				re T_RPAREN
 				{
 					pop_flags(yyget_extra(scanner));
-					$$ = opr(AST_NEGATIVE_LOOKBEHIND, 1, $10);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_NEGATIVE_LOOKBEHIND, 1, $10);
 				}
 				;				
 			
 star:
 				T_KW_ZERO T_KW_O T_KW_PIU elementary_re
 				{
-					$$ = opr(AST_STAR, 1, $4);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_STAR, 1, $4);
 				}
 				| T_KW_ZERO T_KW_O T_KW_PIU elementary_re T_KW_RILUTTANTE
 				{
-					$$ = opr(AST_LAZY_STAR, 1, $4);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_LAZY_STAR, 1, $4);
 				}
 				| T_KW_ZERO T_KW_O T_KW_PIU elementary_re T_KW_POSSESSIVO
 				{
-					$$ = opr(AST_POSSESSIVE_STAR, 1, $4);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_POSSESSIVE_STAR, 1, $4);
 				}				
 				;
 								
 plus:
 				T_KW_UNO T_KW_O T_KW_PIU elementary_re
 				{
-					$$ = opr(AST_PLUS, 1, $4);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_PLUS, 1, $4);
 				}
 				| T_KW_UNO T_KW_O T_KW_PIU elementary_re T_KW_RILUTTANTE
 				{
-					$$ = opr(AST_LAZY_PLUS, 1, $4);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_LAZY_PLUS, 1, $4);
 				}
 				| T_KW_UNO T_KW_O T_KW_PIU elementary_re T_KW_POSSESSIVO
 				{
-					$$ = opr(AST_POSSESSIVE_PLUS, 1, $4);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_POSSESSIVE_PLUS, 1, $4);
 				}				
 				;
 				
 question:
 				T_KW_ZERO T_KW_O T_KW_UNO elementary_re
 				{
-					$$ = opr(AST_QUESTION, 1, $4);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_QUESTION, 1, $4);
 				}
 				| T_KW_ZERO T_KW_O T_KW_UNO elementary_re T_KW_RILUTTANTE
 				{
-					$$ = opr(AST_LAZY_QUESTION, 1, $4);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_LAZY_QUESTION, 1, $4);
 				}
 				| T_KW_ZERO T_KW_O T_KW_UNO elementary_re T_KW_POSSESSIVO
 				{
-					$$ = opr(AST_POSSESSIVE_QUESTION, 1, $4);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_POSSESSIVE_QUESTION, 1, $4);
 				}								
 				;
 				
@@ -568,9 +558,9 @@ reprange:
 					nodeType *p1, *p2;
 					val1.iVal = $1;
 					val2.iVal = $3;
-					p1 = con(AST_INTEGER, val1);
-					p2 = con(AST_INTEGER, val2);
-					$$ = opr(AST_REPRANGE, 3, p1, p2, $6);
+					p1 = con(&yyget_extra(scanner)->arena, AST_INTEGER, val1);
+					p2 = con(&yyget_extra(scanner)->arena, AST_INTEGER, val2);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_REPRANGE, 3, p1, p2, $6);
 				}
 				| T_INTEGER T_KW_A T_INTEGER T_KW_RIPETIZIONI T_KW_DI elementary_re T_KW_RILUTTANTE
 				{
@@ -578,9 +568,9 @@ reprange:
 					nodeType *p1, *p2;
 					val1.iVal = $1;
 					val2.iVal = $3;
-					p1 = con(AST_INTEGER, val1);
-					p2 = con(AST_INTEGER, val2);
-					$$ = opr(AST_LAZY_REPRANGE, 3, p1, p2, $6);
+					p1 = con(&yyget_extra(scanner)->arena, AST_INTEGER, val1);
+					p2 = con(&yyget_extra(scanner)->arena, AST_INTEGER, val2);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_LAZY_REPRANGE, 3, p1, p2, $6);
 				}
 				| T_INTEGER T_KW_A T_INTEGER T_KW_RIPETIZIONI T_KW_DI elementary_re T_KW_POSSESSIVO
 				{
@@ -588,9 +578,9 @@ reprange:
 					nodeType *p1, *p2;
 					val1.iVal = $1;
 					val2.iVal = $3;
-					p1 = con(AST_INTEGER, val1);
-					p2 = con(AST_INTEGER, val2);
-					$$ = opr(AST_POSSESSIVE_REPRANGE, 3, p1, p2, $6);
+					p1 = con(&yyget_extra(scanner)->arena, AST_INTEGER, val1);
+					p2 = con(&yyget_extra(scanner)->arena, AST_INTEGER, val2);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_POSSESSIVE_REPRANGE, 3, p1, p2, $6);
 				}
 				| T_INTEGER T_KW_RIPETIZIONI T_KW_DI elementary_re
 				{
@@ -598,9 +588,9 @@ reprange:
 					nodeType *p1, *p2;
 					val1.iVal = $1;
 					val2.iVal = $1;
-					p1 = con(AST_INTEGER, val1);
-					p2 = con(AST_INTEGER, val2);
-					$$ = opr(AST_REPRANGE, 3, p1, p2, $4);
+					p1 = con(&yyget_extra(scanner)->arena, AST_INTEGER, val1);
+					p2 = con(&yyget_extra(scanner)->arena, AST_INTEGER, val2);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_REPRANGE, 3, p1, p2, $4);
 				}
 				| T_INTEGER T_KW_RIPETIZIONI T_KW_DI elementary_re T_KW_RILUTTANTE
 				{
@@ -608,9 +598,9 @@ reprange:
 					nodeType *p1, *p2;
 					val1.iVal = $1;
 					val2.iVal = $1;
-					p1 = con(AST_INTEGER, val1);
-					p2 = con(AST_INTEGER, val2);
-					$$ = opr(AST_LAZY_REPRANGE, 3, p1, p2, $4);
+					p1 = con(&yyget_extra(scanner)->arena, AST_INTEGER, val1);
+					p2 = con(&yyget_extra(scanner)->arena, AST_INTEGER, val2);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_LAZY_REPRANGE, 3, p1, p2, $4);
 				}
 				| T_INTEGER T_KW_RIPETIZIONI T_KW_DI elementary_re T_KW_POSSESSIVO
 				{
@@ -618,9 +608,9 @@ reprange:
 					nodeType *p1, *p2;
 					val1.iVal = $1;
 					val2.iVal = $1;
-					p1 = con(AST_INTEGER, val1);
-					p2 = con(AST_INTEGER, val2);
-					$$ = opr(AST_POSSESSIVE_REPRANGE, 3, p1, p2, $4);
+					p1 = con(&yyget_extra(scanner)->arena, AST_INTEGER, val1);
+					p2 = con(&yyget_extra(scanner)->arena, AST_INTEGER, val2);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_POSSESSIVE_REPRANGE, 3, p1, p2, $4);
 				}
 				| T_KW_ALMENO T_INTEGER T_KW_RIPETIZIONI T_KW_DI elementary_re
 				{
@@ -628,9 +618,9 @@ reprange:
 					nodeType *p1, *p2;
 					val1.iVal = $2;
 					val2.iVal = -1;	/* senza limite */
-					p1 = con(AST_INTEGER, val1);
-					p2 = con(AST_INTEGER, val2);
-					$$ = opr(AST_REPRANGE, 3, p1, p2, $5);
+					p1 = con(&yyget_extra(scanner)->arena, AST_INTEGER, val1);
+					p2 = con(&yyget_extra(scanner)->arena, AST_INTEGER, val2);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_REPRANGE, 3, p1, p2, $5);
 				}
 				| T_KW_ALMENO T_INTEGER T_KW_RIPETIZIONI T_KW_DI elementary_re T_KW_RILUTTANTE
 				{
@@ -638,9 +628,9 @@ reprange:
 					nodeType *p1, *p2;
 					val1.iVal = $2;
 					val2.iVal = -1;	/* senza limite */
-					p1 = con(AST_INTEGER, val1);
-					p2 = con(AST_INTEGER, val2);
-					$$ = opr(AST_LAZY_REPRANGE, 3, p1, p2, $5);
+					p1 = con(&yyget_extra(scanner)->arena, AST_INTEGER, val1);
+					p2 = con(&yyget_extra(scanner)->arena, AST_INTEGER, val2);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_LAZY_REPRANGE, 3, p1, p2, $5);
 				}
 				| T_KW_ALMENO T_INTEGER T_KW_RIPETIZIONI T_KW_DI elementary_re T_KW_POSSESSIVO
 				{
@@ -648,9 +638,9 @@ reprange:
 					nodeType *p1, *p2;
 					val1.iVal = $2;
 					val2.iVal = -1;	/* senza limite */
-					p1 = con(AST_INTEGER, val1);
-					p2 = con(AST_INTEGER, val2);
-					$$ = opr(AST_POSSESSIVE_REPRANGE, 3, p1, p2, $5);
+					p1 = con(&yyget_extra(scanner)->arena, AST_INTEGER, val1);
+					p2 = con(&yyget_extra(scanner)->arena, AST_INTEGER, val2);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_POSSESSIVE_REPRANGE, 3, p1, p2, $5);
 				}
 				;				
 					
@@ -673,7 +663,7 @@ elementary_re:
 				{
 					Valore val;
 					val.iVal = 0;
-					$$ = con(AST_RECURSE, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_RECURSE, val);
 				}
 				| T_KW_CHIAMATA T_KW_A T_KW_GRUPPO T_INTEGER
 				{
@@ -681,7 +671,7 @@ elementary_re:
 					if ( $4 > *countGroups )
 						frAddGroup(&yyget_extra(scanner)->fwdRefs, $4, @4.first_line, @4.first_column, @4.last_column);
 					val.iVal = $4;
-					$$ = con(AST_RECURSE, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_RECURSE, val);
 				}
 				| T_KW_CHIAMATA T_KW_A T_KW_GRUPPO T_KW_RELATIVO T_REL_INTEGER
 				{
@@ -699,11 +689,10 @@ elementary_re:
 						frAddGroup(&yyget_extra(scanner)->fwdRefs, target, @5.first_line, @5.first_column, @5.last_column);
 					}
 					val.iVal = $5;
-					$$ = con(AST_REL_RECURSE, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_REL_RECURSE, val);
 				}
 				| T_KW_CHIAMATA T_KW_A T_KW_GRUPPO group_name
 				{
-					Valore val;
 					HashTable *pDati = NULL;
 					HashTable **ht = yyget_extra(scanner)->pHT_NamedGroups;
 					if ( (!ht || htFind(ht, $4, &pDati) == -1) &&
@@ -713,8 +702,7 @@ elementary_re:
 						free($4);
 						YYABORT;
 					}
-					val.strVal = $4;
-					$$ = con(AST_NAMED_RECURSE, val);
+					$$ = conStr(&yyget_extra(scanner)->arena, AST_NAMED_RECURSE, $4);
 				}
 				| T_KW_CONTROLLO T_KW_BACKTRACKING group_name
 				{
@@ -730,7 +718,7 @@ elementary_re:
 						YYABORT;
 					}
 					free($3);
-					$$ = con(AST_BACKTRACK_VERB, val);
+					$$ = conStr(&yyget_extra(scanner)->arena, AST_BACKTRACK_VERB, val.strVal);
 				}
 				| T_KW_CONTROLLO T_KW_BACKTRACKING group_name T_KW_CON T_KW_NOME group_name
 				{
@@ -748,7 +736,7 @@ elementary_re:
 					}
 					free($3);
 					free($6);
-					$$ = con(AST_BACKTRACK_VERB, val);
+					$$ = conStr(&yyget_extra(scanner)->arena, AST_BACKTRACK_VERB, val.strVal);
 				}
 				;
 
@@ -762,7 +750,7 @@ group:
 				re T_RPAREN
 				{
 					pop_flags(yyget_extra(scanner));
-					$$ = opr(AST_GROUP, 1, $3);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_GROUP, 1, $3);
 				}
 				| T_KW_GRUPPO T_KW_NON T_KW_CATTURANTE T_LPAREN
 				{
@@ -772,7 +760,7 @@ group:
 				re T_RPAREN
 				{
 					pop_flags(yyget_extra(scanner));
-					$$ = opr(AST_NONCAP_GROUP, 1, $6);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_NONCAP_GROUP, 1, $6);
 				}
 				| T_KW_GRUPPO group_name T_LPAREN
 				{
@@ -799,12 +787,10 @@ group:
 				}
 				re T_RPAREN
 				{
-					Valore val;
 					nodeType *pName;
 					pop_flags(yyget_extra(scanner));
-					val.strVal = $2;
-					pName = con(AST_GROUP_NAME, val);
-					$$ = opr(AST_NAMED_GROUP, 2, pName, $5);
+					pName = conStr(&yyget_extra(scanner)->arena, AST_GROUP_NAME, $2);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_NAMED_GROUP, 2, pName, $5);
 				}
 				| T_KW_GRUPPO T_KW_CON T_KW_OPZIONI group_name T_LPAREN
 				{
@@ -822,12 +808,10 @@ group:
 				}
 				re T_RPAREN
 				{
-					Valore val;
 					nodeType *pFlags;
 					pop_flags(yyget_extra(scanner));
-					val.strVal = $4;
-					pFlags = con(AST_INLINE_FLAGS, val);
-					$$ = opr(AST_FLAGS_GROUP, 2, pFlags, $7);
+					pFlags = conStr(&yyget_extra(scanner)->arena, AST_INLINE_FLAGS, $4);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_FLAGS_GROUP, 2, pFlags, $7);
 				}
 				| T_KW_GRUPPO T_KW_ATOMICO T_LPAREN
 				{
@@ -837,7 +821,7 @@ group:
 				re T_RPAREN
 				{
 					pop_flags(yyget_extra(scanner));
-					$$ = opr(AST_ATOMIC_GROUP, 1, $5);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_ATOMIC_GROUP, 1, $5);
 				}
 				;
 
@@ -851,14 +835,8 @@ group_name:
 				;
 												
 string:			T_STRING
-				{					
-					Valore val;
-					int len;					
-					len = strlen($1);
-					val.strVal = malloc(sizeof(char) * (len + 1));
-					strncpy(val.strVal, $1, len + 1);
-					free($1);
-					$$ = con(AST_STRING, val);					
+				{
+					$$ = conStr(&yyget_extra(scanner)->arena, AST_STRING, $1);
 				}				
 				;
 
@@ -867,7 +845,7 @@ any:
 				{
 					Valore val;
 					val.cVal = '.';
-					$$ = con(AST_ANY, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_ANY, val);
 				}				
 				;
 
@@ -876,7 +854,7 @@ unicode_any:
 				{
 					Valore val;
 					val.cVal = '.';
-					$$ = con(AST_UNICODE_ANY, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_ANY, val);
 				}				
 				;
 
@@ -885,497 +863,473 @@ unicode_prop:
 				{
 					Valore val;
 					val.iVal = UPROP_Letter;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}				
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_KW_DIVERSO T_KW_DA T_KW_QUALSIASI T_KW_TIPO T_KW_DI T_KW_LETTERA T_KW_DI T_KW_QUALSIASI T_KW_LINGUA
 				{
 					Valore val;
 					val.iVal = -UPROP_Letter;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_COLON T_KW_UNA T_KW_LETTERA T_KW_MINUSCOLA T_KW_CHE T_KW_HA T_KW_UNA T_KW_VARIANTE T_KW_IN T_KW_MAIUSCOLO
 				{
 					Valore val;
 					val.iVal = UPROP_Lowercase_Letter;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}								
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_KW_DIVERSO T_KW_DA T_KW_UNA T_KW_LETTERA T_KW_MINUSCOLA T_KW_CHE T_KW_HA T_KW_UNA T_KW_VARIANTE T_KW_IN T_KW_MAIUSCOLO
 				{
 					Valore val;
 					val.iVal = -UPROP_Lowercase_Letter;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}												
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_COLON T_KW_UNA T_KW_LETTERA T_KW_MAIUSCOLA T_KW_CHE T_KW_HA T_KW_UNA T_KW_VARIANTE T_KW_IN T_KW_MINUSCOLO
 				{
 					Valore val;
 					val.iVal = UPROP_Uppercase_Letter;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}								
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_KW_DIVERSO T_KW_DA T_KW_UNA T_KW_LETTERA T_KW_MAIUSCOLA T_KW_CHE T_KW_HA T_KW_UNA T_KW_VARIANTE T_KW_IN T_KW_MINUSCOLO
 				{
 					Valore val;
 					val.iVal = -UPROP_Uppercase_Letter;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_COLON T_KW_UNA T_KW_LETTERA T_KW_MAIUSCOLA T_KW_ALL T_APICE T_KW_INIZIO T_KW_DI T_KW_UNA T_KW_PAROLA
 				{
 					Valore val;
 					val.iVal = UPROP_Titlecase_Letter;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}								
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_KW_DIVERSO T_KW_DA T_KW_UNA T_KW_LETTERA T_KW_MAIUSCOLA T_KW_ALL T_APICE T_KW_INIZIO T_KW_DI T_KW_UNA T_KW_PAROLA
 				{
 					Valore val;
 					val.iVal = -UPROP_Titlecase_Letter;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}				
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_COLON T_KW_UNA T_KW_LETTERA T_KW_CHE T_KW_ESISTE T_KW_IN T_KW_ENTRAMBE T_KW_LE T_KW_VARIANTI T_KW_MINUSCOLO T_DIV T_KW_MAIUSCOLO
 				{
 					Valore val;
 					val.iVal = UPROP_Cased_Letter;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}								
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_KW_DIVERSO T_KW_DA T_KW_UNA T_KW_LETTERA T_KW_CHE T_KW_ESISTE T_KW_IN T_KW_ENTRAMBE T_KW_LE T_KW_VARIANTI T_KW_MINUSCOLO T_DIV T_KW_MAIUSCOLO
 				{
 					Valore val;
 					val.iVal = -UPROP_Cased_Letter;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}				
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_COLON T_KW_CARATTERE T_KW_SPECIALE T_KW_USATO T_KW_COME T_KW_LETTERA
 				{
 					Valore val;
 					val.iVal = UPROP_Modifier_Letter;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}								
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_KW_DIVERSO T_KW_DA T_KW_CARATTERE T_KW_SPECIALE T_KW_USATO T_KW_COME T_KW_LETTERA
 				{
 					Valore val;
 					val.iVal = -UPROP_Modifier_Letter;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_COLON T_KW_UNA T_KW_LETTERA T_KW_O T_KW_UN T_KW_IDEOGRAMMA T_KW_CHE T_KW_NON T_KW_HA T_KW_VARIANTI T_KW_MINUSCOLO T_DIV T_KW_MAIUSCOLO
 				{
 					Valore val;
 					val.iVal = UPROP_Other_Letter;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}								
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_KW_DIVERSO T_KW_DA T_KW_UNA T_KW_LETTERA T_KW_O T_KW_UN T_KW_IDEOGRAMMA T_KW_CHE T_KW_NON T_KW_HA T_KW_VARIANTI T_KW_MINUSCOLO T_DIV T_KW_MAIUSCOLO
 				{
 					Valore val;
 					val.iVal = -UPROP_Other_Letter;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_COLON T_KW_CARATTERE T_KW_DESTINATO T_KW_AD T_KW_ESSERE T_KW_COMBINATO T_KW_CON T_KW_UN T_KW_ALTRO
 				{
 					Valore val;
 					val.iVal = UPROP_Mark;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}								
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_KW_DIVERSO T_KW_DA T_KW_CARATTERE T_KW_DESTINATO T_KW_AD T_KW_ESSERE T_KW_COMBINATO T_KW_CON T_KW_UN T_KW_ALTRO
 				{
 					Valore val;
 					val.iVal = -UPROP_Mark;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}				
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_COLON T_KW_CARATTERE T_KW_DESTINATO T_KW_AD T_KW_ESSERE T_KW_COMBINATO T_KW_CON T_KW_UN T_KW_ALTRO T_KW_SENZA T_KW_OCCUPARE T_KW_ULTERIORE T_KW_SPAZIO
 				{
 					Valore val;
 					val.iVal = UPROP_Non_Spacing_Mark;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}								
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_KW_DIVERSO T_KW_DA T_KW_CARATTERE T_KW_DESTINATO T_KW_AD T_KW_ESSERE T_KW_COMBINATO T_KW_CON T_KW_UN T_KW_ALTRO T_KW_SENZA T_KW_OCCUPARE T_KW_ULTERIORE T_KW_SPAZIO
 				{
 					Valore val;
 					val.iVal = -UPROP_Non_Spacing_Mark;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}				
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_COLON T_KW_CARATTERE T_KW_DESTINATO T_KW_AD T_KW_ESSERE T_KW_COMBINATO T_KW_CON T_KW_UN T_KW_ALTRO T_KW_CHE T_KW_OCCUPA T_KW_ULTERIORE T_KW_SPAZIO
 				{
 					Valore val;
 					val.iVal = UPROP_Spacing_Combining_Mark;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}								
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_KW_DIVERSO T_KW_DA T_KW_CARATTERE T_KW_DESTINATO T_KW_AD T_KW_ESSERE T_KW_COMBINATO T_KW_CON T_KW_UN T_KW_ALTRO T_KW_CHE T_KW_OCCUPA T_KW_ULTERIORE T_KW_SPAZIO
 				{
 					Valore val;
 					val.iVal = -UPROP_Spacing_Combining_Mark;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_COLON T_KW_CARATTERE T_KW_CHE T_KW_RACCHIUDE T_KW_IL T_KW_CARATTERE T_KW_CON T_KW_CUI T_KW_VIENE T_KW_COMBINATO
 				{
 					Valore val;
 					val.iVal = UPROP_Enclosing_Mark;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}								
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_KW_DIVERSO T_KW_DA T_KW_CARATTERE T_KW_CHE T_KW_RACCHIUDE T_KW_IL T_KW_CARATTERE T_KW_CON T_KW_CUI T_KW_VIENE T_KW_COMBINATO
 				{
 					Valore val;
 					val.iVal = -UPROP_Enclosing_Mark;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}				
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_COLON T_KW_QUALSIASI T_KW_TIPO T_KW_DI T_KW_SPAZIO T_KW_BIANCO T_KW_O T_KW_SEPARATORE T_KW_NON T_KW_VISIBILE
 				{
 					Valore val;
 					val.iVal = UPROP_Separator;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}								
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_KW_DIVERSO T_KW_DA T_KW_QUALSIASI T_KW_TIPO T_KW_DI T_KW_SPAZIO T_KW_BIANCO T_KW_O T_KW_SEPARATORE T_KW_NON T_KW_VISIBILE
 				{
 					Valore val;
 					val.iVal = -UPROP_Separator;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_COLON T_KW_CARATTERE T_KW_SEPARATORE T_KW_NON T_KW_VISIBILE T_KW_CHE T_KW_OCCUPA T_KW_SPAZIO
 				{
 					Valore val;
 					val.iVal = UPROP_Space_Separator;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}								
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_KW_DIVERSO T_KW_DA T_KW_CARATTERE T_KW_SEPARATORE T_KW_NON T_KW_VISIBILE T_KW_CHE T_KW_OCCUPA T_KW_SPAZIO
 				{
 					Valore val;
 					val.iVal = -UPROP_Space_Separator;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_COLON T_KW_SEPARATORE T_KW_DI T_KW_LINEA
 				{
 					Valore val;
 					val.iVal = UPROP_Line_Separator;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}								
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_KW_DIVERSO T_KW_DA T_KW_SEPARATORE T_KW_DI T_KW_LINEA
 				{
 					Valore val;
 					val.iVal = -UPROP_Line_Separator;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_COLON T_KW_SEPARATORE T_KW_DI T_KW_PARAGRAFO
 				{
 					Valore val;
 					val.iVal = UPROP_Paragraph_Separator;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}								
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_KW_DIVERSO T_KW_DA T_KW_SEPARATORE T_KW_DI T_KW_PARAGRAFO
 				{
 					Valore val;
 					val.iVal = -UPROP_Paragraph_Separator;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_COLON T_KW_UN T_KW_SIMBOLO T_KW_QUALSIASI
 				{
 					Valore val;
 					val.iVal = UPROP_Symbol;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}								
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_KW_DIVERSO T_KW_DA T_KW_UN T_KW_SIMBOLO T_KW_QUALSIASI
 				{
 					Valore val;
 					val.iVal = -UPROP_Symbol;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_COLON T_KW_QUALSIASI T_KW_SIMBOLO T_KW_MATEMATICO
 				{
 					Valore val;
 					val.iVal = UPROP_Math_Symbol;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}								
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_KW_DIVERSO T_KW_DA T_KW_QUALSIASI T_KW_SIMBOLO T_KW_MATEMATICO
 				{
 					Valore val;
 					val.iVal = -UPROP_Math_Symbol;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_COLON T_KW_QUALSIASI T_KW_SIMBOLO T_KW_DI T_KW_VALUTA
 				{
 					Valore val;
 					val.iVal = UPROP_Currency_Symbol;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}								
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_KW_DIVERSO T_KW_DA T_KW_QUALSIASI T_KW_SIMBOLO T_KW_DI T_KW_VALUTA
 				{
 					Valore val;
 					val.iVal = -UPROP_Currency_Symbol;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}				
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_COLON T_KW_UN T_KW_CARATTERE T_KW_DI T_KW_COMBINAZIONE
 				{
 					Valore val;
 					val.iVal = UPROP_Modifier_Symbol;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}								
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_KW_DIVERSO T_KW_DA T_KW_UN T_KW_CARATTERE T_KW_DI T_KW_COMBINAZIONE
 				{
 					Valore val;
 					val.iVal = -UPROP_Modifier_Symbol;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}				
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_COLON T_KW_VARI T_KW_SIMBOLI T_KW_CHE T_KW_NON T_KW_SONO T_KW_SIMBOLI T_KW_MATEMATICI T_KW_O T_KW_DI T_KW_VALUTA T_KW_O T_KW_DI T_KW_COMBINAZIONE
 				{
 					Valore val;
 					val.iVal = UPROP_Other_Symbol;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}								
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_KW_DIVERSO T_KW_DA T_KW_VARI T_KW_SIMBOLI T_KW_CHE T_KW_NON T_KW_SONO T_KW_SIMBOLI T_KW_MATEMATICI T_KW_O T_KW_DI T_KW_VALUTA T_KW_O T_KW_DI T_KW_COMBINAZIONE
 				{
 					Valore val;
 					val.iVal = -UPROP_Other_Symbol;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_COLON T_KW_QUALSIASI T_KW_TIPO T_KW_DI T_KW_CARATTERE T_KW_NUMERICO T_KW_IN T_KW_QUALSIASI T_KW_SCRIPT
 				{
 					Valore val;
 					val.iVal = UPROP_Number;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}								
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_KW_DIVERSO T_KW_DA T_KW_QUALSIASI T_KW_TIPO T_KW_DI T_KW_CARATTERE T_KW_NUMERICO T_KW_IN T_KW_QUALSIASI T_KW_SCRIPT
 				{
 					Valore val;
 					val.iVal = -UPROP_Number;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}				
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_COLON T_KW_UNA T_KW_CIFRA T_KW_DA T_KW_ZERO T_KW_A T_KW_NOVE T_KW_IN T_KW_QUALSIASI T_KW_SCRIPT T_KW_TRANNE T_KW_SCRIPT T_KW_IDEOGRAFICI
 				{
 					Valore val;
 					val.iVal = UPROP_Decimal_Digit_Number;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}								
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_KW_DIVERSO T_KW_DA T_KW_UNA T_KW_CIFRA T_KW_DA T_KW_ZERO T_KW_A T_KW_NOVE T_KW_IN T_KW_QUALSIASI T_KW_SCRIPT T_KW_TRANNE T_KW_SCRIPT T_KW_IDEOGRAFICI
 				{
 					Valore val;
 					val.iVal = -UPROP_Decimal_Digit_Number;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_COLON T_KW_UN T_KW_NUMERO T_KW_SIMILE T_KW_A T_KW_UNA T_KW_LETTERA
 				{
 					Valore val;
 					val.iVal = UPROP_Letter_Number;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}								
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_KW_DIVERSO T_KW_DA T_KW_UN T_KW_NUMERO T_KW_SIMILE T_KW_A T_KW_UNA T_KW_LETTERA
 				{
 					Valore val;
 					val.iVal = -UPROP_Letter_Number;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_COLON T_KW_UNA T_KW_CIFRA T_KW_IN T_KW_APICE T_KW_O T_KW_PEDICE T_KW_O T_KW_UN T_KW_NUMERO T_KW_CHE T_KW_NON T_KW_SIA T_KW_UNA T_KW_CIFRA T_KW_DA T_KW_ZERO T_KW_A T_KW_NOVE
 				{
 					Valore val;
 					val.iVal = UPROP_Other_Number;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}								
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_KW_DIVERSO T_KW_DA T_KW_UNA T_KW_CIFRA T_KW_IN T_KW_APICE T_KW_O T_KW_PEDICE T_KW_O T_KW_UN T_KW_NUMERO T_KW_CHE T_KW_NON T_KW_SIA T_KW_UNA T_KW_CIFRA T_KW_DA T_KW_ZERO T_KW_A T_KW_NOVE
 				{
 					Valore val;
 					val.iVal = -UPROP_Other_Number;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_COLON T_KW_QUALSIASI T_KW_CARATTERE T_KW_DI T_KW_PUNTEGGIATURA
 				{
 					Valore val;
 					val.iVal = UPROP_Punctuation;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}								
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_KW_DIVERSO T_KW_DA T_KW_QUALSIASI T_KW_CARATTERE T_KW_DI T_KW_PUNTEGGIATURA
 				{
 					Valore val;
 					val.iVal = -UPROP_Punctuation;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_COLON T_KW_QUALSIASI T_KW_TIPO T_KW_DI T_KW_TRATTINO T_KW_O T_KW_LINEETTA
 				{
 					Valore val;
 					val.iVal = UPROP_Dash_Punctuation;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}								
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_KW_DIVERSO T_KW_DA T_KW_QUALSIASI T_KW_TIPO T_KW_DI T_KW_TRATTINO T_KW_O T_KW_LINEETTA
 				{
 					Valore val;
 					val.iVal = -UPROP_Dash_Punctuation;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_COLON T_KW_QUALSIASI T_KW_TIPO T_KW_DI T_KW_PARENTESI T_KW_APERTA
 				{
 					Valore val;
 					val.iVal = UPROP_Open_Punctuation;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}								
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_KW_DIVERSO T_KW_DA T_KW_QUALSIASI T_KW_TIPO T_KW_DI T_KW_PARENTESI T_KW_APERTA
 				{
 					Valore val;
 					val.iVal = -UPROP_Open_Punctuation;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}				
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_COLON T_KW_QUALSIASI T_KW_TIPO T_KW_DI T_KW_PARENTESI T_KW_CHIUSA
 				{
 					Valore val;
 					val.iVal = UPROP_Close_Punctuation;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}								
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_KW_DIVERSO T_KW_DA T_KW_QUALSIASI T_KW_TIPO T_KW_DI T_KW_PARENTESI T_KW_CHIUSA
 				{
 					Valore val;
 					val.iVal = -UPROP_Close_Punctuation;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}				
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_COLON T_KW_QUALSIASI T_KW_TIPO T_KW_DI T_KW_VIRGOLETTE T_KW_APERTE
 				{
 					Valore val;
 					val.iVal = UPROP_Initial_Punctuation;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}								
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_KW_DIVERSO T_KW_DA T_KW_QUALSIASI T_KW_TIPO T_KW_DI T_KW_VIRGOLETTE T_KW_APERTE
 				{
 					Valore val;
 					val.iVal = -UPROP_Initial_Punctuation;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}								
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_COLON T_KW_QUALSIASI T_KW_TIPO T_KW_DI T_KW_VIRGOLETTE T_KW_CHIUSE
 				{
 					Valore val;
 					val.iVal = UPROP_Final_Punctuation;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}								
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_KW_DIVERSO T_KW_DA T_KW_QUALSIASI T_KW_TIPO T_KW_DI T_KW_VIRGOLETTE T_KW_CHIUSE
 				{
 					Valore val;
 					val.iVal = -UPROP_Final_Punctuation;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}				
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_COLON T_KW_UN T_KW_CARATTERE T_KW_DI T_KW_CONNESSIONE
 				{
 					Valore val;
 					val.iVal = UPROP_Connector_Punctuation;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}								
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_KW_DIVERSO T_KW_DA T_KW_UN T_KW_CARATTERE T_KW_DI T_KW_CONNESSIONE
 				{
 					Valore val;
 					val.iVal = -UPROP_Connector_Punctuation;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_COLON T_KW_QUALSIASI T_KW_TIPO T_KW_DI T_KW_CARATTERE T_KW_DI T_KW_PUNTEGGIATURA T_KW_CHE T_KW_NON T_KW_SIA T_KW_UN T_KW_TRATTINO T_KW_O T_KW_PARENTESI T_KW_O T_KW_CITAZIONE T_KW_O T_KW_DI T_KW_CONNESSIONE
 				{
 					Valore val;
 					val.iVal = UPROP_Other_Punctuation;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}								
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_KW_DIVERSO T_KW_DA T_KW_QUALSIASI T_KW_TIPO T_KW_DI T_KW_CARATTERE T_KW_DI T_KW_PUNTEGGIATURA T_KW_CHE T_KW_NON T_KW_SIA T_KW_UN T_KW_TRATTINO T_KW_O T_KW_PARENTESI T_KW_O T_KW_CITAZIONE T_KW_O T_KW_DI T_KW_CONNESSIONE
 				{
 					Valore val;
 					val.iVal = -UPROP_Other_Punctuation;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_COLON T_KW_CARATTERI T_KW_DI T_KW_CONTROLLO T_KW_INVISIBILI T_KW_E T_KW_CODE T_KW_POINT T_KW_NON T_KW_UTILIZZATI
 				{
 					Valore val;
 					val.iVal = UPROP_Other;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}								
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_KW_DIVERSO T_KW_DA T_KW_CARATTERI T_KW_DI T_KW_CONTROLLO T_KW_INVISIBILI T_KW_E T_KW_CODE T_KW_POINT T_KW_NON T_KW_UTILIZZATI
 				{
 					Valore val;
 					val.iVal = -UPROP_Other;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_COLON T_KW_CARATTERE T_KW_DI T_KW_CONTROLLO T_KW_ASCII T_KW_O T_KW_LATIN1
 				{
 					Valore val;
 					val.iVal = UPROP_Control;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}								
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_KW_DIVERSO T_KW_DA T_KW_CARATTERE T_KW_DI T_KW_CONTROLLO T_KW_ASCII T_KW_O T_KW_LATIN1
 				{
 					Valore val;
 					val.iVal = -UPROP_Control;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_COLON T_KW_INDICATORE T_KW_DI T_KW_FORMATTAZIONE T_KW_NON T_KW_VISIBILE
 				{
 					Valore val;
 					val.iVal = UPROP_Format;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}								
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_KW_DIVERSO T_KW_DA T_KW_INDICATORE T_KW_DI T_KW_FORMATTAZIONE T_KW_NON T_KW_VISIBILE
 				{
 					Valore val;
 					val.iVal = -UPROP_Format;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}				
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_COLON T_KW_RISERVATO T_KW_PER T_KW_USO T_KW_PRIVATO
 				{
 					Valore val;
 					val.iVal = UPROP_Private_Use;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}								
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_KW_DIVERSO T_KW_DA T_KW_RISERVATO T_KW_PER T_KW_USO T_KW_PRIVATO
 				{
 					Valore val;
 					val.iVal = -UPROP_Private_Use;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}				
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_COLON T_KW_SURROGATI T_KW_IN T_KW_CODIFICA T_KW_UTF16
 				{
 					Valore val;
 					val.iVal = UPROP_Surrogate;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}								
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_KW_DIVERSO T_KW_DA T_KW_SURROGATI T_KW_IN T_KW_CODIFICA T_KW_UTF16
 				{
 					Valore val;
 					val.iVal = -UPROP_Surrogate;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_COLON T_KW_QUALSIASI T_KW_CODE T_KW_POINT T_KW_A T_KW_CUI T_KW_NON T_KW_E_VERBO T_KW_STATO T_KW_ASSEGNATO T_KW_NESSUN T_KW_CARATTERE
 				{
 					Valore val;
 					val.iVal = UPROP_Unassigned;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}								
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_KW_DIVERSO T_KW_DA T_KW_QUALSIASI T_KW_CODE T_KW_POINT T_KW_A T_KW_CUI T_KW_NON T_KW_E_VERBO T_KW_STATO T_KW_ASSEGNATO T_KW_NESSUN T_KW_CARATTERE
 				{
 					Valore val;
 					val.iVal = -UPROP_Unassigned;
-					$$ = con(AST_UNICODE_PROP, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_UNICODE_PROP, val);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_KW_CHE T_KW_APPARTENGA T_KW_ALLA T_KW_LINGUA T_UNICODE_SCRIPT
-				{					
-					Valore val;
-					int len;					
-					len = strlen($8);
-					val.strVal = malloc(sizeof(char) * (len + 1));
-					strncpy(val.strVal, $8, len + 1);
-					free($8);
-					$$ = con(AST_UNICODE_SCRIPT, val);
+				{
+					$$ = conStr(&yyget_extra(scanner)->arena, AST_UNICODE_SCRIPT, $8);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_KW_CHE T_KW_NON T_KW_APPARTENGA T_KW_ALLA T_KW_LINGUA T_UNICODE_SCRIPT
-				{					
-					Valore val;
-					int len;					
-					len = strlen($9);
-					val.strVal = malloc(sizeof(char) * (len + 1));
-					strncpy(val.strVal, $9, len + 1);
-					free($9);
-					$$ = con(AST_UNICODE_SCRIPT_NEG, val);					
+				{
+					$$ = conStr(&yyget_extra(scanner)->arena, AST_UNICODE_SCRIPT_NEG, $9);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_KW_NEL T_KW_BLOCCO T_UNICODE_BLOCK
-				{					
-					Valore val;
-					int len;					
-					len = strlen($6);
-					val.strVal = malloc(sizeof(char) * (len + 1));
-					strncpy(val.strVal, $6, len + 1);
-					free($6);
-					$$ = con(AST_UNICODE_BLOCK, val);					
+				{
+					$$ = conStr(&yyget_extra(scanner)->arena, AST_UNICODE_BLOCK, $6);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_UNICODE T_KW_CHE T_KW_NON T_KW_APPARTENGA T_KW_AL T_KW_BLOCCO T_UNICODE_BLOCK
-				{					
-					Valore val;
-					int len;					
-					len = strlen($9);
-					val.strVal = malloc(sizeof(char) * (len + 1));
-					strncpy(val.strVal, $9, len + 1);
-					free($9);
-					$$ = con(AST_UNICODE_BLOCK_NEG, val);					
+				{
+					$$ = conStr(&yyget_extra(scanner)->arena, AST_UNICODE_BLOCK_NEG, $9);
 				}
 				/*
 				| T_UNICODE_START T_UNICODE_INVALID
@@ -1398,7 +1352,7 @@ backref:
 					if ($2 > *countGroups )
 						frAddGroup(&yyget_extra(scanner)->fwdRefs, $2, @2.first_line, @2.first_column, @2.last_column);
 					/* in avanti e da 10 in poi, "\10" sarebbe letto come ottale: serve "\g{10}" */
-					$$ = con(($2 >= 10 && $2 > *countGroups) ? AST_FWD_BACKREF : AST_BACKREF, val);
+					$$ = con(&yyget_extra(scanner)->arena, ($2 >= 10 && $2 > *countGroups) ? AST_FWD_BACKREF : AST_BACKREF, val);
 				}
 				| T_KW_GRUPPO T_KW_RELATIVO T_REL_INTEGER
 				{
@@ -1417,11 +1371,10 @@ backref:
 						int target = ($3 > INT_MAX - *countGroups) ? INT_MAX : *countGroups + $3;
 						frAddGroup(&yyget_extra(scanner)->fwdRefs, target, @3.first_line, @3.first_column, @3.last_column);
 					}
-					$$ = con(AST_REL_BACKREF, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_REL_BACKREF, val);
 				}
 				| T_KW_RIFERIMENTO T_KW_A T_KW_GRUPPO group_name
 				{
-					Valore val;
 					HashTable *pDati = NULL;
 					HashTable **ht = yyget_extra(scanner)->pHT_NamedGroups;
 					if ( (!ht || htFind(ht, $4, &pDati) == -1) &&
@@ -1434,8 +1387,7 @@ backref:
 						$$ = NULL;
 						YYABORT;
 					}
-					val.strVal = $4;
-					$$ = con(AST_NAMED_BACKREF, val);
+					$$ = conStr(&yyget_extra(scanner)->arena, AST_NAMED_BACKREF, $4);
 				}				
 				;
 
@@ -1444,127 +1396,127 @@ char:
 				{
 					Valore val;
 					memcpy(val.utf8Val, $1, sizeof(val.utf8Val));
-					$$ = con(AST_CHAR, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_CHAR, val);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_DI T_KW_TABULAZIONE
 				{
 					Valore val;
 					val.cVal = 't';
-					$$ = con(AST_SPECIALCHAR, val);				
+					$$ = con(&yyget_extra(scanner)->arena, AST_SPECIALCHAR, val);				
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_DI T_KW_TABULAZIONE T_KW_VERTICALE
 				{
 					Valore val;
 					val.cVal = 'v';
-					$$ = con(AST_SPECIALCHAR, val);				
+					$$ = con(&yyget_extra(scanner)->arena, AST_SPECIALCHAR, val);				
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_DI T_KW_RITORNO T_KW_A T_KW_CAPO
 				{
 					Valore val;
 					val.cVal = 'r';
-					$$ = con(AST_SPECIALCHAR, val);				
+					$$ = con(&yyget_extra(scanner)->arena, AST_SPECIALCHAR, val);				
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_DI T_KW_NUOVA T_KW_LINEA
 				{
 					Valore val;
 					val.cVal = 'n';
-					$$ = con(AST_SPECIALCHAR, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_SPECIALCHAR, val);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_DI T_KW_ALERT
 				{
 					Valore val;
 					val.cVal = 'a';
-					$$ = con(AST_SPECIALCHAR, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_SPECIALCHAR, val);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_DI T_KW_AVANZAMENTO T_KW_DEL T_KW_MODULO
 				{
 					Valore val;
 					val.cVal = 'f';
-					$$ = con(AST_SPECIALCHAR, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_SPECIALCHAR, val);
 				}				
 				| T_KW_UN T_KW_CARATTERE T_KW_DI T_KW_ESCAPE
 				{
 					Valore val;
 					val.cVal = 'e';
-					$$ = con(AST_SPECIALCHAR, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_SPECIALCHAR, val);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_DI T_KW_BACKSPACE
 				{
 					Valore val;
 					val.cVal = 'b';
-					$$ = con(AST_SPECIALCHAR, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_SPECIALCHAR, val);
 				}				
 				| T_KW_UN T_KW_CARATTERE T_KW_NUMERICO
 				{
 					Valore val;
 					val.cVal = 'd';
-					$$ = con(AST_SPECIALCHAR, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_SPECIALCHAR, val);
 				}				
 				| T_KW_UN T_KW_CARATTERE T_KW_NON T_KW_NUMERICO
 				{
 					Valore val;
 					val.cVal = 'D';
-					$$ = con(AST_SPECIALCHAR, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_SPECIALCHAR, val);
 				}								
 				| T_KW_QUALSIASI T_KW_SPAZIO T_KW_BIANCO
 				{
 					Valore val;
 					val.cVal = 's';
-					$$ = con(AST_SPECIALCHAR, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_SPECIALCHAR, val);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_QUALSIASI T_KW_TRANNE T_KW_SPAZI T_KW_BIANCHI
 				{
 					Valore val;
 					val.cVal = 'S';
-					$$ = con(AST_SPECIALCHAR, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_SPECIALCHAR, val);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_ALFANUMERICO T_KW_O T_KW_DI T_KW_SOTTOLINEATURA
 				{
 					Valore val;
 					val.cVal = 'w';
-					$$ = con(AST_SPECIALCHAR, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_SPECIALCHAR, val);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_CHE T_KW_NON T_KW_SIA T_KW_NE T_KW_ALFANUMERICO T_KW_NE T_KW_IL T_KW_CARATTERE T_KW_DI T_KW_SOTTOLINEATURA
 				{
 					Valore val;
 					val.cVal = 'W';
-					$$ = con(AST_SPECIALCHAR, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_SPECIALCHAR, val);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_CHE T_KW_NON T_KW_SIA T_KW_NE T_KW_ALFANUMERICO T_KW_NE T_KW_DI T_KW_SOTTOLINEATURA
 				{
 					Valore val;
 					val.cVal = 'W';
-					$$ = con(AST_SPECIALCHAR, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_SPECIALCHAR, val);
 				}				
 				| T_KW_UN T_KW_INIZIO T_KW_DI T_KW_PAROLA
 				{
 					Valore val;
 					val.cVal = '<';
-					$$ = con(AST_SPECIALCHAR, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_SPECIALCHAR, val);
 				}
 				| T_KW_UNA T_KW_FINE T_KW_DI T_KW_PAROLA
 				{
 					Valore val;
 					val.cVal = '>';
-					$$ = con(AST_SPECIALCHAR, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_SPECIALCHAR, val);
 				}
 				| T_KW_UN T_KW_CONFINE T_KW_DI T_KW_PAROLA
 				{
 					Valore val;
 					val.cVal = 'b';
-					$$ = con(AST_SPECIALCHAR, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_SPECIALCHAR, val);
 				}
 				| T_KW_UNA T_KW_POSIZIONE T_KW_CHE T_KW_NON T_KW_SIA T_KW_UN T_KW_CONFINE T_KW_DI T_KW_PAROLA
 				{
 					Valore val;
 					val.cVal = 'B';
-					$$ = con(AST_SPECIALCHAR, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_SPECIALCHAR, val);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_ASCII T_KW_DI T_KW_CONTROLLO T_CHAR
 				{
 					Valore val;
 					val.cVal = $6[0];
-					$$ = con(AST_CONTROL_CHAR, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_CONTROL_CHAR, val);
 				}
 				;		
 				
@@ -1573,169 +1525,169 @@ posix_char:
 				{
 					Valore val;
 					val.cVal = '.';
-					$$ = con(AST_POSIX_ALNUM, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_POSIX_ALNUM, val);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_NON T_KW_ALFANUMERICO
 				{
 					Valore val;
 					val.cVal = '^';
-					$$ = con(AST_POSIX_ALNUM, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_POSIX_ALNUM, val);
 				}				
 				| T_KW_UN T_KW_CARATTERE T_KW_ALFABETICO 
 				{
 					Valore val;
 					val.cVal = '.';
-					$$ = con(AST_POSIX_ALPHA, val);				
+					$$ = con(&yyget_extra(scanner)->arena, AST_POSIX_ALPHA, val);				
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_NON T_KW_ALFABETICO 
 				{
 					Valore val;
 					val.cVal = '^';
-					$$ = con(AST_POSIX_ALPHA, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_POSIX_ALPHA, val);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_ASCII 
 				{
 					Valore val;
 					val.cVal = '.';
-					$$ = con(AST_POSIX_ASCII, val);				
+					$$ = con(&yyget_extra(scanner)->arena, AST_POSIX_ASCII, val);				
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_NON T_KW_ASCII 
 				{
 					Valore val;
 					val.cVal = '^';
-					$$ = con(AST_POSIX_ASCII, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_POSIX_ASCII, val);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_DI T_KW_SPAZIO T_KW_O T_KW_TABULAZIONE 
 				{
 					Valore val;
 					val.cVal = '.';
-					$$ = con(AST_POSIX_BLANK, val);				
+					$$ = con(&yyget_extra(scanner)->arena, AST_POSIX_BLANK, val);				
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_DIVERSO T_KW_DA T_KW_SPAZIO T_KW_E T_KW_TABULAZIONE  
 				{
 					Valore val;
 					val.cVal = '^';
-					$$ = con(AST_POSIX_BLANK, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_POSIX_BLANK, val);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_DI T_KW_CONTROLLO 
 				{
 					Valore val;
 					val.cVal = '.';
-					$$ = con(AST_POSIX_CNTRL, val);				
+					$$ = con(&yyget_extra(scanner)->arena, AST_POSIX_CNTRL, val);				
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_NON T_KW_DI T_KW_CONTROLLO 
 				{
 					Valore val;
 					val.cVal = '^';
-					$$ = con(AST_POSIX_CNTRL, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_POSIX_CNTRL, val);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_POSIX T_KW_NUMERICO
 				{
 					Valore val;
 					val.cVal = '.';
-					$$ = con(AST_POSIX_DIGIT, val);				
+					$$ = con(&yyget_extra(scanner)->arena, AST_POSIX_DIGIT, val);				
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_POSIX T_KW_NON T_KW_NUMERICO
 				{
 					Valore val;
 					val.cVal = '^';
-					$$ = con(AST_POSIX_DIGIT, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_POSIX_DIGIT, val);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_VISIBILE 
 				{
 					Valore val;
 					val.cVal = '.';
-					$$ = con(AST_POSIX_GRAPH, val);				
+					$$ = con(&yyget_extra(scanner)->arena, AST_POSIX_GRAPH, val);				
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_NON T_KW_VISIBILE
 				{
 					Valore val;
 					val.cVal = '^';
-					$$ = con(AST_POSIX_GRAPH, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_POSIX_GRAPH, val);
 				}
 				| T_KW_UNA T_KW_LETTERA T_KW_MINUSCOLA 
 				{
 					Valore val;
 					val.cVal = '.';
-					$$ = con(AST_POSIX_LOWER, val);				
+					$$ = con(&yyget_extra(scanner)->arena, AST_POSIX_LOWER, val);				
 				}
 				| T_KW_UNA T_KW_LETTERA T_KW_NON T_KW_MINUSCOLA
 				{
 					Valore val;
 					val.cVal = '^';
-					$$ = con(AST_POSIX_LOWER, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_POSIX_LOWER, val);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_STAMPABILE 
 				{
 					Valore val;
 					val.cVal = '.';
-					$$ = con(AST_POSIX_PRINT, val);				
+					$$ = con(&yyget_extra(scanner)->arena, AST_POSIX_PRINT, val);				
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_NON T_KW_STAMPABILE
 				{
 					Valore val;
 					val.cVal = '^';
-					$$ = con(AST_POSIX_PRINT, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_POSIX_PRINT, val);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_DI T_KW_PUNTEGGIATURA
 				{
 					Valore val;
 					val.cVal = '.';
-					$$ = con(AST_POSIX_PUNCT, val);				
+					$$ = con(&yyget_extra(scanner)->arena, AST_POSIX_PUNCT, val);				
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_NON T_KW_DI T_KW_PUNTEGGIATURA
 				{
 					Valore val;
 					val.cVal = '^';
-					$$ = con(AST_POSIX_PUNCT, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_POSIX_PUNCT, val);
 				}
 				| T_KW_QUALUNQUE T_KW_SPAZIO T_KW_BIANCO
 				{
 					Valore val;
 					val.cVal = '.';
-					$$ = con(AST_POSIX_SPACE, val);				
+					$$ = con(&yyget_extra(scanner)->arena, AST_POSIX_SPACE, val);				
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_DIVERSO T_KW_DA T_KW_QUALUNQUE T_KW_SPAZIO T_KW_BIANCO
 				{
 					Valore val;
 					val.cVal = '^';
-					$$ = con(AST_POSIX_SPACE, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_POSIX_SPACE, val);
 				}
 				| T_KW_UNA T_KW_LETTERA T_KW_MAIUSCOLA 
 				{
 					Valore val;
 					val.cVal = '.';
-					$$ = con(AST_POSIX_UPPER, val);				
+					$$ = con(&yyget_extra(scanner)->arena, AST_POSIX_UPPER, val);				
 				}
 				| T_KW_UNA T_KW_LETTERA T_KW_NON T_KW_MAIUSCOLA
 				{
 					Valore val;
 					val.cVal = '^';
-					$$ = con(AST_POSIX_UPPER, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_POSIX_UPPER, val);
 				}				
 				| T_KW_UN T_KW_CARATTERE T_KW_POSIX T_KW_ALFANUMERICO T_KW_O T_KW_DI T_KW_SOTTOLINEATURA 
 				{
 					Valore val;
 					val.cVal = '.';
-					$$ = con(AST_POSIX_WORD, val);				
+					$$ = con(&yyget_extra(scanner)->arena, AST_POSIX_WORD, val);				
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_DIVERSO T_KW_DA T_KW_ALFANUMERICO T_KW_E T_KW_SOTTOLINEATURA
 				{
 					Valore val;
 					val.cVal = '^';
-					$$ = con(AST_POSIX_WORD, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_POSIX_WORD, val);
 				}				
 				| T_KW_UN T_KW_CARATTERE T_KW_ESADECIMALE
 				{
 					Valore val;
 					val.cVal = '.';
-					$$ = con(AST_POSIX_XDIGIT, val);				
+					$$ = con(&yyget_extra(scanner)->arena, AST_POSIX_XDIGIT, val);				
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_NON T_KW_ESADECIMALE
 				{
 					Valore val;
 					val.cVal = '^';
-					$$ = con(AST_POSIX_XDIGIT, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_POSIX_XDIGIT, val);
 				}
 				/*
 				| T_POSIX_UNKNOWN
@@ -1764,14 +1716,13 @@ nul:
 				{
 					Valore val;
 					val.cVal = '\0';
-					$$ = con(AST_NUL, val);
+					$$ = con(&yyget_extra(scanner)->arena, AST_NUL, val);
 				}
 				;
 
 octal:
 				T_KW_UN T_KW_CARATTERE T_KW_CORRISPONDENTE T_KW_AL T_KW_CODICE T_KW_OTTALE T_OCTAL_STR
 				{
-					Valore val;
 					if ( strtol($7, NULL, 8) > 0377 )
 					{
 						char szError[1024];
@@ -1781,29 +1732,20 @@ octal:
 						$$ = NULL;
 						YYABORT;
 					}
-					val.strVal = $7;
-					$$ = con(AST_OCTAL, val);
+					$$ = conStr(&yyget_extra(scanner)->arena, AST_OCTAL, $7);
 				}
 				;
 				
 hex:
 				T_KW_UN T_KW_CARATTERE T_KW_CORRISPONDENTE T_KW_AL T_KW_CODICE T_KW_ESADECIMALE T_HEX
 				{
-					Valore val;
-					int len;
-					
-					len = strlen($7);
-					val.strVal = malloc(sizeof(char) * (len + 1));
-					strncpy(val.strVal, $7, len + 1);
-					free($7);
-					$$ = con(AST_HEX, val);
+					$$ = conStr(&yyget_extra(scanner)->arena, AST_HEX, $7);
 				}
 				;
 				
 unicode:
 				T_KW_UN T_KW_CARATTERE T_KW_CORRISPONDENTE T_KW_AL T_KW_CODICE T_KW_UNICODE T_HEX
 				{
-					Valore val;
 					int len;					
 					
 					len = strlen($7);
@@ -1816,10 +1758,7 @@ unicode:
 						YYABORT;
 					}					
 					
-					val.strVal = malloc(sizeof(char) * (len + 1));
-					strncpy(val.strVal, $7, len + 1);
-					free($7);
-					$$ = con(AST_UNICODE, val);
+					$$ = conStr(&yyget_extra(scanner)->arena, AST_UNICODE, $7);
 				}
 				;
 								
@@ -1831,7 +1770,7 @@ set:
 positive_set:
 				T_KW_UN T_KW_CARATTERE T_KW_NELL T_APICE T_KW_INSIEME T_BEGIN_POS_SET set_items T_END_SET
 				{
-					$$ = opr(AST_POSITIVE_SET, 1, $7);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_POSITIVE_SET, 1, $7);
 				}
 				;
 				
@@ -1839,13 +1778,13 @@ negative_set:
 				/* T_KW_UN T_KW_CARATTERE T_KW_NON T_KW_NELL T_APICE T_KW_INSIEME T_BEGIN_NEG_SET set_items T_END_SET */
 				T_KW_UN T_KW_CARATTERE T_KW_NON T_KW_NELL T_APICE T_KW_INSIEME T_BEGIN_POS_SET set_items T_END_SET
 				{
-					$$ = opr(AST_NEGATIVE_SET, 1, $8);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_NEGATIVE_SET, 1, $8);
 				}
 				;
 				
 set_items:
 				set_item { $$ = $1; }
-				| set_items T_COMMA set_item { $$ = opr(AST_SET_ITEMS, 2, $1, $3); }
+				| set_items T_COMMA set_item { $$ = opr(&yyget_extra(scanner)->arena, AST_SET_ITEMS, 2, $1, $3); }
 				;
 				
 range_endpoint:
@@ -1868,19 +1807,19 @@ set_item:
 range:
 				T_KW_UN T_KW_CARATTERE T_KW_TRA range_endpoint T_KW_E range_endpoint
 				{
-					$$ = opr(AST_RANGE, 2, $4, $6);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_RANGE, 2, $4, $6);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_TRA posix_char T_KW_E posix_char
 				{
-					$$ = opr(AST_RANGE, 2, $4, $6);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_RANGE, 2, $4, $6);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_TRA posix_char T_KW_E range_endpoint
 				{
-					$$ = opr(AST_RANGE, 2, $4, $6);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_RANGE, 2, $4, $6);
 				}
 				| T_KW_UN T_KW_CARATTERE T_KW_TRA range_endpoint T_KW_E posix_char
 				{
-					$$ = opr(AST_RANGE, 2, $4, $6);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_RANGE, 2, $4, $6);
 				}
 				;			
 %%

@@ -30,6 +30,7 @@
 
 #include "unicode_tables.h"
 #include "fwdrefs.h"
+#include "arena.h"
 
 typedef enum _enumTipo1
 {	
@@ -188,6 +189,7 @@ typedef struct _MyLexParam
 	int *flagsStack;
 	int flagsDepth;
 	int flagsCap;
+	AstArena arena;
 } MyLexParam;
 
 typedef struct _TranslateParams
@@ -199,9 +201,9 @@ typedef struct _TranslateParams
 
 
 /* prototypes */
-nodeType *con(int t1, Valore value);
-nodeType *opr(int oper, int nops, ...);
-void freeNode(nodeType *p);
+nodeType *con(AstArena *pArena, int t1, Valore value);
+nodeType *conStr(AstArena *pArena, int t1, char *ownedStr);
+nodeType *opr(AstArena *pArena, int oper, int nops, ...);
 
 char* readLine(char const *szFileName, int lineNum);
 void initTranslateParams(TranslateParams *pParams);
