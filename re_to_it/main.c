@@ -700,6 +700,11 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 				translate(pTree->u.opr.op[0], pParams);
 				fprintf(stdout, "\n) /*(niente backtracking all'interno)*/ ");
 				return;
+			case AST_BRANCH_RESET_GROUP:
+				fprintf(stdout, "\ngruppo con numerazione condivisa (\n");
+				translate(pTree->u.opr.op[0], pParams);
+				fprintf(stdout, "\n) /*(i rami alternativi riprendono gli stessi numeri di gruppo)*/ ");
+				return;
 			case AST_CONDITIONAL:
 				fprintf(stdout, "\nse condizione (\n");
 				translate(pTree->u.opr.op[0], pParams);
@@ -861,6 +866,8 @@ int main ( int argc, char * argv[] )
 	lexParam.flagsStack = NULL;
 	lexParam.flagsDepth = 0;
 	lexParam.flagsCap = 0;
+	lexParam.groupNames = NULL;
+	lexParam.groupNamesCap = 0;
 	arenaInit(&lexParam.arena, 4096);
 	
 	if ( argc != 2 )
@@ -944,6 +951,7 @@ uscita:
 		htFree(lexParam.pHT_NamedGroups);
 
 	free(lexParam.flagsStack);
+	free(lexParam.groupNames);
 		
 	if ( scanner )
 		yylex_destroy(scanner);

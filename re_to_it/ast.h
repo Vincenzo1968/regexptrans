@@ -51,6 +51,7 @@ typedef enum _enumTipo1
 	//AST_LOOKAROUND,
 	AST_CONTROL_CHAR,
 	AST_ATOMIC_GROUP,
+	AST_BRANCH_RESET_GROUP,
 	AST_RECURSE,
 	AST_REL_RECURSE,
 	AST_NAMED_RECURSE,
@@ -153,6 +154,14 @@ typedef struct nodeTypeTag
     } u;
 } nodeType;
 
+typedef struct _GroupFrame
+{
+	int dupNames;
+	int isBranchReset;
+	int branchBase;
+	int branchMax;
+} GroupFrame;
+
 typedef struct _MyLexParam
 {
 	int bFirstClass;
@@ -160,9 +169,11 @@ typedef struct _MyLexParam
 	HashTable **pHT_NamedGroups;
 	ForwardRefs fwdRefs;
 	int dupNames;
-	int *flagsStack;
+	GroupFrame *flagsStack;
 	int flagsDepth;
 	int flagsCap;
+	char **groupNames;
+	int groupNamesCap;
 	AstArena arena;
 } MyLexParam;
 

@@ -110,6 +110,7 @@ UTF8_CH {UTF8_2}|{UTF8_3}|{UTF8_4}
 "(?<!"				{return T_OPEN_NEGATIVE_LOOKBEHIND;}
 "(?:"				{return T_OPEN_NONCAP_GROUP;}
 "(?>"				{return T_OPEN_ATOMIC_GROUP;}
+"(?|"				{return T_OPEN_BRANCH_RESET_GROUP;}
 "(?R)"				|
 "(?0)"				{yylval->iValue = 0; return T_RECURSE;}
 "(?"[1-9][0-9]*")"	{RETURN_NUMBER(yytext + 2, T_RECURSE);}

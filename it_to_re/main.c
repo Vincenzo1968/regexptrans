@@ -573,6 +573,11 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 			translate(pTree->u.opr.op[0], pParams);
 			emit_char(pParams, ')');
 			return;
+		case AST_BRANCH_RESET_GROUP:
+			emit_str(pParams, "(?|");
+			translate(pTree->u.opr.op[0], pParams);
+			emit_char(pParams, ')');
+			return;
 		case AST_CONDITIONAL:
 			emit_str(pParams, "(?(");
 			{
@@ -825,6 +830,8 @@ int main ( int argc, char * argv[] )
 	lexParam.flagsStack = NULL;
 	lexParam.flagsDepth = 0;
 	lexParam.flagsCap = 0;
+	lexParam.groupNames = NULL;
+	lexParam.groupNamesCap = 0;
 	arenaInit(&lexParam.arena, 4096);
 	
 	if ( argc != 2 )
@@ -902,6 +909,7 @@ uscita:
 		htFree(lexParam.pHT_NamedGroups);
 
 	free(lexParam.flagsStack);
+	free(lexParam.groupNames);
 	
 	if ( scanner )
 		yylex_destroy(scanner);

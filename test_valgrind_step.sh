@@ -73,11 +73,12 @@ if [ "$#" -gt 0 ]; then
   step_invalid=()
 else
   step_valid=(
-    '\p{L}' '\P{Nd}' '[\p{Lm}\p{Z}]' '\p{Hebrew}\p{Hiragana}'
-    '\p{Inherited}' '\p{InGujarati}' '[\p{InCyrillic}]' '\P{IsBasic_Latin}'
+    '(?|(a)|(b))\1' '(?|(a)(b)|(c))(?2)' '(?|(?<m>a)|(?<m>b))\k<m>'
+    '(?|(?:(a)|(b))|(c))(d)\3' '(?|(?<a>x)|(?<a>y))(?J)(?<a>z)'
   )
   step_invalid=(
-    '\p{Inesistente}' '\P{BloccoInesistente}' '\p{}' '\p{InBogus}'
+    '(?|(?<a>x)|(?<b>y))' '(?J)(?|(?<a>x)|(?<b>y))'
+    '(?|(a)|(b))\2' '(?|(?<a>x)|(?<a>y)(?<a>z))' '(?|(?<m>a)|(b))(?<m>c)'
   )
 fi
 

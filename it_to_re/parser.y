@@ -39,28 +39,120 @@
 int yylex(YYSTYPE * yylval_param, YYLTYPE * yylloc_param, yyscan_t yyscanner);
 void yyerror(YYLTYPE *locp, void *scanner, nodeType **pTree, char const *szInput, int *countGroups, char const *msg);
 
-static int push_flags(MyLexParam *p)
+static int push_frame(MyLexParam *p, int isBranchReset, int curGroups)
 {
 	if ( p->flagsDepth >= p->flagsCap )
 	{
 		int newCap = (p->flagsCap == 0) ? 16 : p->flagsCap * 2;
-		int *tmp;
+		GroupFrame *tmp;
 		if ( newCap < p->flagsCap )
 			return 0;
-		tmp = (int*)realloc(p->flagsStack, (size_t)newCap * sizeof(int));
+		tmp = (GroupFrame *)realloc(p->flagsStack, (size_t)newCap * sizeof(GroupFrame));
 		if ( !tmp )
 			return 0;
 		p->flagsStack = tmp;
 		p->flagsCap = newCap;
 	}
-	p->flagsStack[p->flagsDepth++] = p->dupNames;
+	p->flagsStack[p->flagsDepth].dupNames = p->dupNames;
+	p->flagsStack[p->flagsDepth].isBranchReset = isBranchReset;
+	p->flagsStack[p->flagsDepth].branchBase = curGroups;
+	p->flagsStack[p->flagsDepth].branchMax = curGroups;
+	p->flagsDepth++;
 	return 1;
 }
 
-static void pop_flags(MyLexParam *p)
+static void pop_frame(MyLexParam *p, int *countGroups)
 {
 	if ( p->flagsDepth > 0 )
-		p->dupNames = p->flagsStack[--p->flagsDepth];
+	{
+		GroupFrame f = p->flagsStack[--p->flagsDepth];
+		p->dupNames = f.dupNames;
+		if ( f.isBranchReset && *countGroups < f.branchMax )
+			*countGroups = f.branchMax;
+	}
+}
+
+static void on_branch_or(MyLexParam *p, int *countGroups)
+{
+	if ( p->flagsDepth > 0 )
+	{
+		GroupFrame *top = &p->flagsStack[p->flagsDepth - 1];
+		if ( top->isBranchReset )
+		{
+			if ( *countGroups > top->branchMax )
+				top->branchMax = *countGroups;
+			*countGroups = top->branchBase;
+		}
+	}
+}
+
+static int register_named_group(MyLexParam *pParam, char *name, int groupNum,
+								char *errBuf, size_t errSize)
+{
+	HashTable *pDati = NULL;
+	HashTable **ht = pParam->pHT_NamedGroups;
+
+	if ( groupNum >= pParam->groupNamesCap )
+	{
+		int newCap = (pParam->groupNamesCap == 0) ? 16 : pParam->groupNamesCap;
+		char **tmp;
+		while ( newCap <= groupNum )
+		{
+			if ( newCap > INT_MAX / 2 )
+			{
+				snprintf(errBuf, errSize, "troppi gruppi.\n");
+				return 0;
+			}
+			newCap *= 2;
+		}
+		tmp = (char **)realloc(pParam->groupNames, (size_t)newCap * sizeof(char *));
+		if ( !tmp )
+		{
+			snprintf(errBuf, errSize, "memoria insufficiente.\n");
+			return 0;
+		}
+		memset(tmp + pParam->groupNamesCap, 0,
+		       (size_t)(newCap - pParam->groupNamesCap) * sizeof(char *));
+		pParam->groupNames = tmp;
+		pParam->groupNamesCap = newCap;
+	}
+
+	if ( pParam->groupNames[groupNum] != NULL )
+	{
+		if ( strcmp(pParam->groupNames[groupNum], name) != 0 )
+		{
+			snprintf(errBuf, errSize,
+			         "gruppo %d gia' associato al nome '%s' (impossibile rinominarlo in '%s').\n",
+			         groupNum, pParam->groupNames[groupNum], name);
+			return 0;
+		}
+		return 1;
+	}
+
+	if ( ht && htFind(ht, name, &pDati) != -1 )
+	{
+		if ( !pParam->dupNames )
+		{
+			snprintf(errBuf, errSize, "nome di gruppo duplicato '%s' senza (?J).\n", name);
+			return 0;
+		}
+	}
+	else if ( ht )
+	{
+		if ( !htInsert(ht, name, "", "") )
+		{
+			snprintf(errBuf, errSize, "memoria insufficiente.\n");
+			return 0;
+		}
+	}
+
+	pParam->groupNames[groupNum] = arenaStrdup(&pParam->arena, name);
+	if ( !pParam->groupNames[groupNum] )
+	{
+		snprintf(errBuf, errSize, "memoria insufficiente.\n");
+		return 0;
+	}
+	return 1;
 }
 
 static void apply_dupnames_flag(int *pDupNames, const char *s)
@@ -184,7 +276,7 @@ static char *build_backtrack_verb(const char *verb, const char *name)
 %token T_KW_PER T_KW_SURROGATI T_KW_CODIFICA T_KW_UTF16 T_KW_CUI T_KW_E_VERBO T_KW_STATO T_KW_ASSEGNATO T_KW_NESSUN T_KW_BLOCCO T_KW_ALLA T_KW_APPARTENGA
 %token T_KW_VUOTA T_KW_VUOTO T_KW_DELLA T_KW_FINE T_KW_RIFERIMENTO T_KW_OPZIONI
 %token T_KW_ASSOLUTO T_KW_ASSOLUTA T_KW_CATTURANTE T_KW_STRINGA
-%token T_KW_ALLORA T_KW_ALTRIMENTI T_KW_ATOMICO T_KW_BACKTRACKING T_KW_CHIAMATA T_KW_CONDIZIONE T_KW_DEFINE T_KW_ESPRESSIONE T_KW_INTERA T_KW_RELATIVO T_KW_RICORSIONE T_KW_SULL T_KW_NOME
+%token T_KW_ALLORA T_KW_ALTRIMENTI T_KW_ATOMICO T_KW_NUMERAZIONE T_KW_CONDIVISA T_KW_BACKTRACKING T_KW_CHIAMATA T_KW_CONDIZIONE T_KW_DEFINE T_KW_ESPRESSIONE T_KW_INTERA T_KW_RELATIVO T_KW_RICORSIONE T_KW_SULL T_KW_NOME
 %token <iValue> T_REL_INTEGER
 
 %token T_LPAREN T_RPAREN T_BEGIN_NEG_SET T_BEGIN_POS_SET T_END_SET T_COMMA T_COLON T_DIV
@@ -238,9 +330,9 @@ goal:			re
 
 re:
 				branch { $$ = $1; }
-				| re T_KW_OPPURE branch
+				| re T_KW_OPPURE { on_branch_or(yyget_extra(scanner), countGroups); } branch
 				{
-					$$ = opr(&yyget_extra(scanner)->arena, AST_OR, 2, $1, $3);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_OR, 2, $1, $4);
 				}
 				| T_KW_LINEA T_KW_VUOTA
 				{
@@ -318,7 +410,7 @@ cond_head:
 						int target = ($3 > INT_MAX - *countGroups) ? INT_MAX : *countGroups + $3;
 						frAddGroup(&yyget_extra(scanner)->fwdRefs, target, @3.first_line, @3.first_column, @3.last_column);
 					}
-					if ( !push_flags(yyget_extra(scanner)) )
+					if ( !push_frame(yyget_extra(scanner), 0, 0) )
 					{ yyerror(&@3, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); YYABORT; }
 					val.iVal = $3;
 					$$ = con(&yyget_extra(scanner)->arena, AST_COND_GROUP_REL, val);
@@ -335,7 +427,7 @@ cond_head:
 					}
 					if ( $2 > *countGroups )
 						frAddGroup(&yyget_extra(scanner)->fwdRefs, $2, @2.first_line, @2.first_column, @2.last_column);
-					if ( !push_flags(yyget_extra(scanner)) )
+					if ( !push_frame(yyget_extra(scanner), 0, 0) )
 					{ yyerror(&@2, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); YYABORT; }
 					val.iVal = $2;
 					$$ = con(&yyget_extra(scanner)->arena, AST_COND_GROUP_NUM, val);
@@ -353,14 +445,14 @@ cond_head:
 						free($2);
 						YYABORT;
 					}
-					if ( !push_flags(yyget_extra(scanner)) )
+					if ( !push_frame(yyget_extra(scanner), 0, 0) )
 					{ yyerror(&@2, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); free($2); YYABORT; }
 					$$ = conStr(&yyget_extra(scanner)->arena, AST_COND_GROUP_NAME, $2);
 				}
 				| T_KW_RICORSIONE
 				{
 					Valore val;
-					if ( !push_flags(yyget_extra(scanner)) )
+					if ( !push_frame(yyget_extra(scanner), 0, 0) )
 					{ yyerror(&@1, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); YYABORT; }
 					val.iVal = 0;
 					$$ = con(&yyget_extra(scanner)->arena, AST_COND_RECURSE, val);
@@ -376,21 +468,21 @@ cond_head:
 						free($3);
 						YYABORT;
 					}
-					if ( !push_flags(yyget_extra(scanner)) )
+					if ( !push_frame(yyget_extra(scanner), 0, 0) )
 					{ yyerror(&@3, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); free($3); YYABORT; }
 					$$ = conStr(&yyget_extra(scanner)->arena, AST_COND_NAMED_RECURSE, $3);
 				}
 				| T_KW_DEFINE
 				{
 					Valore val;
-					if ( !push_flags(yyget_extra(scanner)) )
+					if ( !push_frame(yyget_extra(scanner), 0, 0) )
 					{ yyerror(&@1, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); YYABORT; }
 					val.iVal = 0;
 					$$ = con(&yyget_extra(scanner)->arena, AST_COND_DEFINE, val);
 				}
 				| lookaround
 				{
-					if ( !push_flags(yyget_extra(scanner)) )
+					if ( !push_frame(yyget_extra(scanner), 0, 0) )
 					{ yyerror(&@1, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); YYABORT; }
 					$$ = $1;
 				}
@@ -399,12 +491,12 @@ cond_head:
 conditional:
 				T_KW_SE T_KW_CONDIZIONE T_LPAREN cond_head T_RPAREN T_KW_ALLORA T_LPAREN re T_RPAREN
 				{
-					pop_flags(yyget_extra(scanner));
+					pop_frame(yyget_extra(scanner), countGroups);
 					$$ = opr(&yyget_extra(scanner)->arena, AST_CONDITIONAL, 2, $4, $8);
 				}
 				| T_KW_SE T_KW_CONDIZIONE T_LPAREN cond_head T_RPAREN T_KW_ALLORA T_LPAREN re T_RPAREN T_KW_ALTRIMENTI T_LPAREN re T_RPAREN
 				{
-					pop_flags(yyget_extra(scanner));
+					pop_frame(yyget_extra(scanner), countGroups);
 					if ( $4->type == typeCon && $4->type1 == AST_COND_DEFINE )
 					{
 						yyerror(&@10, scanner, pTree, szInput, countGroups, "condizione DEFINE non ammette un ramo 'altrimenti'.\n");
@@ -466,42 +558,42 @@ anchor:
 				
 lookaround:		T_KW_SE T_KW_E T_KW_SOLO T_KW_SE T_KW_SEGUITO T_KW_DA T_LPAREN
 				{
-					if ( !push_flags(yyget_extra(scanner)) )
+					if ( !push_frame(yyget_extra(scanner), 0, 0) )
 					{ yyerror(&@7, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); YYABORT; }
 				}
 				re T_RPAREN
 				{
-					pop_flags(yyget_extra(scanner));
+					pop_frame(yyget_extra(scanner), countGroups);
 					$$ = opr(&yyget_extra(scanner)->arena, AST_POSITIVE_LOOKAHEAD, 1, $9);
 				}
 				| T_KW_SE T_KW_E T_KW_SOLO T_KW_SE T_KW_NON T_KW_SEGUITO T_KW_DA T_LPAREN
 				{
-					if ( !push_flags(yyget_extra(scanner)) )
+					if ( !push_frame(yyget_extra(scanner), 0, 0) )
 					{ yyerror(&@8, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); YYABORT; }
 				}
 				re T_RPAREN
 				{
-					pop_flags(yyget_extra(scanner));
+					pop_frame(yyget_extra(scanner), countGroups);
 					$$ = opr(&yyget_extra(scanner)->arena, AST_NEGATIVE_LOOKAHEAD, 1, $10);
 				}
 				| T_KW_SE T_KW_E T_KW_SOLO T_KW_SE T_KW_PRECEDUTO T_KW_DA T_LPAREN
 				{
-					if ( !push_flags(yyget_extra(scanner)) )
+					if ( !push_frame(yyget_extra(scanner), 0, 0) )
 					{ yyerror(&@7, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); YYABORT; }
 				}
 				re T_RPAREN
 				{
-					pop_flags(yyget_extra(scanner));
+					pop_frame(yyget_extra(scanner), countGroups);
 					$$ = opr(&yyget_extra(scanner)->arena, AST_POSITIVE_LOOKBEHIND, 1, $9);
 				}
 				| T_KW_SE T_KW_E T_KW_SOLO T_KW_SE T_KW_NON T_KW_PRECEDUTO T_KW_DA T_LPAREN
 				{
-					if ( !push_flags(yyget_extra(scanner)) )
+					if ( !push_frame(yyget_extra(scanner), 0, 0) )
 					{ yyerror(&@8, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); YYABORT; }
 				}
 				re T_RPAREN
 				{
-					pop_flags(yyget_extra(scanner));
+					pop_frame(yyget_extra(scanner), countGroups);
 					$$ = opr(&yyget_extra(scanner)->arena, AST_NEGATIVE_LOOKBEHIND, 1, $10);
 				}
 				;				
@@ -744,51 +836,41 @@ group:
 				T_LPAREN
 				{
 					(*countGroups)++;
-					if ( !push_flags(yyget_extra(scanner)) )
+					if ( !push_frame(yyget_extra(scanner), 0, 0) )
 					{ yyerror(&@1, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); YYABORT; }
 				}
 				re T_RPAREN
 				{
-					pop_flags(yyget_extra(scanner));
+					pop_frame(yyget_extra(scanner), countGroups);
 					$$ = opr(&yyget_extra(scanner)->arena, AST_GROUP, 1, $3);
 				}
 				| T_KW_GRUPPO T_KW_NON T_KW_CATTURANTE T_LPAREN
 				{
-					if ( !push_flags(yyget_extra(scanner)) )
+					if ( !push_frame(yyget_extra(scanner), 0, 0) )
 					{ yyerror(&@4, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); YYABORT; }
 				}
 				re T_RPAREN
 				{
-					pop_flags(yyget_extra(scanner));
+					pop_frame(yyget_extra(scanner), countGroups);
 					$$ = opr(&yyget_extra(scanner)->arena, AST_NONCAP_GROUP, 1, $6);
 				}
 				| T_KW_GRUPPO group_name T_LPAREN
 				{
 					MyLexParam *pParam = yyget_extra(scanner);
-					HashTable *pDati = NULL;
-					HashTable **ht = pParam->pHT_NamedGroups;
+					char szError[1024];
 					(*countGroups)++;
-					if ( ht && htFind(ht, $2, &pDati) != -1 )
+					if ( !register_named_group(pParam, $2, *countGroups, szError, sizeof(szError)) )
 					{
-						if ( !pParam->dupNames )
-						{
-							char szError[1024];
-							snprintf(szError, sizeof(szError), "nome di gruppo duplicato '%s' senza (?J).\n", $2);
-							yyerror(&@2, scanner, pTree, szInput, countGroups, szError);
-							YYABORT;
-						}
+						yyerror(&@2, scanner, pTree, szInput, countGroups, szError);
+						YYABORT;
 					}
-					else if ( ht )
-					{
-						htInsert(ht, $2, "", "");
-					}
-					if ( !push_flags(pParam) )
+					if ( !push_frame(pParam, 0, 0) )
 					{ yyerror(&@3, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); YYABORT; }
 				}
 				re T_RPAREN
 				{
 					nodeType *pName;
-					pop_flags(yyget_extra(scanner));
+					pop_frame(yyget_extra(scanner), countGroups);
 					pName = conStr(&yyget_extra(scanner)->arena, AST_GROUP_NAME, $2);
 					$$ = opr(&yyget_extra(scanner)->arena, AST_NAMED_GROUP, 2, pName, $5);
 				}
@@ -802,26 +884,36 @@ group:
 						yyerror(&@4, scanner, pTree, szInput, countGroups, szError);
 						YYABORT;
 					}
-					if ( !push_flags(pParam) )
+					if ( !push_frame(pParam, 0, 0) )
 					{ yyerror(&@5, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); YYABORT; }
 					apply_dupnames_flag(&pParam->dupNames, $4);
 				}
 				re T_RPAREN
 				{
 					nodeType *pFlags;
-					pop_flags(yyget_extra(scanner));
+					pop_frame(yyget_extra(scanner), countGroups);
 					pFlags = conStr(&yyget_extra(scanner)->arena, AST_INLINE_FLAGS, $4);
 					$$ = opr(&yyget_extra(scanner)->arena, AST_FLAGS_GROUP, 2, pFlags, $7);
 				}
 				| T_KW_GRUPPO T_KW_ATOMICO T_LPAREN
 				{
-					if ( !push_flags(yyget_extra(scanner)) )
+					if ( !push_frame(yyget_extra(scanner), 0, 0) )
 					{ yyerror(&@3, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); YYABORT; }
 				}
 				re T_RPAREN
 				{
-					pop_flags(yyget_extra(scanner));
+					pop_frame(yyget_extra(scanner), countGroups);
 					$$ = opr(&yyget_extra(scanner)->arena, AST_ATOMIC_GROUP, 1, $5);
+				}
+				| T_KW_GRUPPO T_KW_CON T_KW_NUMERAZIONE T_KW_CONDIVISA T_LPAREN
+				{
+					if ( !push_frame(yyget_extra(scanner), 1, *countGroups) )
+					{ yyerror(&@5, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); YYABORT; }
+				}
+				re T_RPAREN
+				{
+					pop_frame(yyget_extra(scanner), countGroups);
+					$$ = opr(&yyget_extra(scanner)->arena, AST_BRANCH_RESET_GROUP, 1, $7);
 				}
 				;
 

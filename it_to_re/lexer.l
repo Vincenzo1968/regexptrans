@@ -119,6 +119,8 @@ static int parse_number(const char *s, int *pValue)
 "allora"				{return T_KW_ALLORA;}
 "altrimenti"			{return T_KW_ALTRIMENTI;}
 "atomico"				{return T_KW_ATOMICO;}
+"numerazione"			{return T_KW_NUMERAZIONE;}
+"condivisa"				{return T_KW_CONDIVISA;}
 "backtracking"			{return T_KW_BACKTRACKING;}
 "chiamata"				{return T_KW_CHIAMATA;}
 "condizione"			{return T_KW_CONDIZIONE;}
