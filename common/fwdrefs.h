@@ -39,6 +39,7 @@ typedef struct tagRefLocation
 typedef struct tagPendingName
 {
 	char *name;
+	int fallbackGroup;			/* > 0 per (?(Rn)...): valido se esiste nome o group <= countGroups */
 	RefLocation location;
 	struct tagPendingName *next;
 } PendingName;
@@ -57,6 +58,8 @@ void frAddGroup(ForwardRefs *pRefs, int group, int line, int firstColumn, int la
 
 // returns 0 if memory is insufficient
 int frAddName(ForwardRefs *pRefs, const char *name, int line, int firstColumn, int lastColumn);
+int frAddNameOrGroup(ForwardRefs *pRefs, const char *name, int fallbackGroup,
+					 int line, int firstColumn, int lastColumn);
 
 // Returns 1 if all annotated references point to an existing group.
 // Otherwise, returns 0, along with an error message and the location.

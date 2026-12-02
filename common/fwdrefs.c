@@ -59,7 +59,8 @@ void frAddGroup(ForwardRefs *pRefs, int group, int line, int firstColumn, int la
 	}
 }
 
-int frAddName(ForwardRefs *pRefs, const char *name, int line, int firstColumn, int lastColumn)
+int frAddNameOrGroup(ForwardRefs *pRefs, const char *name, int fallbackGroup,
+					 int line, int firstColumn, int lastColumn)
 {
 	PendingName *p = (PendingName*)malloc(sizeof(PendingName));
 
@@ -74,6 +75,7 @@ int frAddName(ForwardRefs *pRefs, const char *name, int line, int firstColumn, i
 	}
 	strcpy(p->name, name);
 
+	p->fallbackGroup = fallbackGroup;
 	p->location.line = line;
 	p->location.firstColumn = firstColumn;
 	p->location.lastColumn = lastColumn;
@@ -82,6 +84,11 @@ int frAddName(ForwardRefs *pRefs, const char *name, int line, int firstColumn, i
 	pRefs->names = p;
 
 	return 1;
+}
+
+int frAddName(ForwardRefs *pRefs, const char *name, int line, int firstColumn, int lastColumn)
+{
+	return frAddNameOrGroup(pRefs, name, 0, line, firstColumn, lastColumn);
 }
 
 int frCheck(const ForwardRefs *pRefs, int countGroups, HashTable **pNamedGroups,
@@ -102,7 +109,9 @@ int frCheck(const ForwardRefs *pRefs, int countGroups, HashTable **pNamedGroups,
 	// The list starts with the most recent: the last one found is the first in the text.
 	for ( p = pRefs->names; p; p = p->next )
 	{
-		if ( !pNamedGroups || htFind(pNamedGroups, p->name, &pDati) == -1 )
+		int hasName = (pNamedGroups && htFind(pNamedGroups, p->name, &pDati) != -1);
+		int hasGroup = (p->fallbackGroup > 0 && p->fallbackGroup <= countGroups);
+		if ( !hasName && !hasGroup )
 			pMissing = p;
 	}
 

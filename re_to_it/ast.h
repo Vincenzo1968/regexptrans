@@ -159,6 +159,10 @@ typedef struct _MyLexParam
 	ForwardRefs fwdRefs;
 	HashTable **pHT_UnicodeScripts;
 	HashTable **pHT_UnicodeBlocks;
+	int dupNames;
+	int *flagsStack;
+	int flagsDepth;
+	int flagsCap;
 } MyLexParam;
 
 typedef struct _TranslateParams

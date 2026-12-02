@@ -126,11 +126,11 @@ UTF8_CH {UTF8_2}|{UTF8_3}|{UTF8_4}
 "(?("[1-9][0-9]*")"	{RETURN_NUMBER(yytext + 3, T_OPEN_COND_NUM);}
 "(?("<[A-Za-z_][A-Za-z0-9_]*">)"	{
 										yylval->strValue = dup_slice(yytext, 4, yyleng - 6);
-										return T_OPEN_COND_NAME;
+										return T_OPEN_COND_QUOTED_NAME;
 									}
 "(?('"[A-Za-z_][A-Za-z0-9_]*"')"	{
 										yylval->strValue = dup_slice(yytext, 4, yyleng - 6);
-										return T_OPEN_COND_NAME;
+										return T_OPEN_COND_QUOTED_NAME;
 									}
 "(?("(R|0)")"		{return T_OPEN_COND_RECURSE;}
 "(?(R&"[A-Za-z_][A-Za-z0-9_]*")"	{
@@ -168,11 +168,11 @@ UTF8_CH {UTF8_2}|{UTF8_3}|{UTF8_4}
 									yylval->strValue = dup_slice(yytext, 4, yyleng - 5);
 									return T_NAMED_BACKREF;
 								}
-"(?"([imsxU]+|"-"[imsxU]+|[imsxU]+"-"[imsxU]+)")"	{
+"(?"([imsxUJ]+|"-"[imsxUJ]+|[imsxUJ]+"-"[imsxUJ]+)")"	{
 														yylval->strValue = dup_slice(yytext, 2, yyleng - 3);
 														return T_INLINE_FLAGS;
 													}
-"(?"([imsxU]+|"-"[imsxU]+|[imsxU]+"-"[imsxU]+)":"	{
+"(?"([imsxUJ]+|"-"[imsxUJ]+|[imsxUJ]+"-"[imsxUJ]+)":"	{
 														yylval->strValue = dup_slice(yytext, 2, yyleng - 3);
 														return T_OPEN_FLAGS_GROUP;
 													}
@@ -727,6 +727,18 @@ UTF8_CH {UTF8_2}|{UTF8_3}|{UTF8_4}
 <INITIAL>\\g\{[A-Za-z_][A-Za-z0-9_]*\}	{
 											yylval->strValue = dup_slice(yytext, 3, yyleng - 4);
 											return T_NAMED_BACKREF;
+										}
+<INITIAL>\\g<[0-9]+>					{RETURN_NUMBER(&yytext[3], T_RECURSE);}
+<INITIAL>\\g'[0-9]+'					{RETURN_NUMBER(&yytext[3], T_RECURSE);}
+<INITIAL>\\g<[+-][1-9][0-9]*>			{RETURN_NUMBER(&yytext[3], T_REL_RECURSE);}
+<INITIAL>\\g'[+-][1-9][0-9]*'			{RETURN_NUMBER(&yytext[3], T_REL_RECURSE);}
+<INITIAL>\\g<[A-Za-z_][A-Za-z0-9_]*>	{
+											yylval->strValue = dup_slice(yytext, 3, yyleng - 4);
+											return T_NAMED_RECURSE;
+										}
+<INITIAL>\\g'[A-Za-z_][A-Za-z0-9_]*'	{
+											yylval->strValue = dup_slice(yytext, 3, yyleng - 4);
+											return T_NAMED_RECURSE;
 										}
 <class>\\[1-7][0-7]{0,2}	{
 						yylval->strValue = (char*)malloc(strlen(yytext));

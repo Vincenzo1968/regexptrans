@@ -208,6 +208,7 @@ static void printFlagsComment(const char *flags)
 			case 's': fprintf(stdout, "punto include nuova linea"); break;
 			case 'x': fprintf(stdout, "modalità estesa"); break;
 			case 'U': fprintf(stdout, "quantificatori non avidi"); break;
+			case 'J': fprintf(stdout, "nomi di gruppo duplicati"); break;
 		}
 		i++;
 	}
@@ -853,6 +854,10 @@ int main ( int argc, char * argv[] )
 	lexParam.pHT_UnicodeBlocks = NULL;
 	lexParam.pHT_NamedGroups = NULL;
 	frInit(&lexParam.fwdRefs);
+	lexParam.dupNames = 0;
+	lexParam.flagsStack = NULL;
+	lexParam.flagsDepth = 0;
+	lexParam.flagsCap = 0;
 	
 	if ( argc != 2 )
 	{
@@ -967,6 +972,8 @@ uscita:
 
 	if ( lexParam.pHT_NamedGroups )
 		htFree(lexParam.pHT_NamedGroups);
+
+	free(lexParam.flagsStack);
 		
 	if ( scanner )
 		yylex_destroy(scanner);

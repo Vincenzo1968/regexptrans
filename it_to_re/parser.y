@@ -28,14 +28,67 @@
 %{
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <limits.h>
 #include <stdarg.h>
+#include <errno.h>
 #include "ast.h"
 #include "parser.h"
 #include "lexer.h"
 
 int yylex(YYSTYPE * yylval_param, YYLTYPE * yylloc_param, yyscan_t yyscanner);
 void yyerror(YYLTYPE *locp, void *scanner, nodeType **pTree, char const *szInput, int *countGroups, char const *msg);
+
+static int push_flags(MyLexParam *p)
+{
+	if ( p->flagsDepth >= p->flagsCap )
+	{
+		int newCap = (p->flagsCap == 0) ? 16 : p->flagsCap * 2;
+		int *tmp;
+		if ( newCap < p->flagsCap )
+			return 0;
+		tmp = (int*)realloc(p->flagsStack, (size_t)newCap * sizeof(int));
+		if ( !tmp )
+			return 0;
+		p->flagsStack = tmp;
+		p->flagsCap = newCap;
+	}
+	p->flagsStack[p->flagsDepth++] = p->dupNames;
+	return 1;
+}
+
+static void pop_flags(MyLexParam *p)
+{
+	if ( p->flagsDepth > 0 )
+		p->dupNames = p->flagsStack[--p->flagsDepth];
+}
+
+static void apply_dupnames_flag(int *pDupNames, const char *s)
+{
+	int neg = 0;
+	if ( !s )
+		return;
+	for ( ; *s; s++ )
+	{
+		if ( *s == '-' )
+			neg = 1;
+		else if ( *s == 'J' )
+			*pDupNames = neg ? 0 : 1;
+	}
+}
+
+static int parse_cond_r_group(const char *s)
+{
+	long n;
+	char *endp = NULL;
+	if ( !s || s[0] != 'R' || s[1] < '1' || s[1] > '9' )
+		return 0;
+	errno = 0;
+	n = strtol(s + 1, &endp, 10);
+	if ( errno == ERANGE || !endp || *endp != '\0' || n <= 0 || n > INT_MAX )
+		return 0;
+	return (int)n;
+}
 
 static int is_valid_flags(const char *s)
 {
@@ -54,7 +107,7 @@ static int is_valid_flags(const char *s)
 				return 0;
 			seen_dash = 1;
 		}
-		else if ( c == 'i' || c == 'm' || c == 's' || c == 'x' || c == 'U' )
+		else if ( c == 'i' || c == 'm' || c == 's' || c == 'x' || c == 'U' || c == 'J' )
 		{
 			if ( seen_dash )
 				after_dash++;
@@ -254,43 +307,89 @@ cond_head:
 				T_KW_GRUPPO T_INTEGER
 				{
 					Valore val;
+					if ( $2 <= 0 )
+					{
+						char szError[1024];
+						snprintf(szError, sizeof(szError), "condizione: numero di gruppo %d non valido.\n", $2);
+						yyerror(&@2, scanner, pTree, szInput, countGroups, szError);
+						YYABORT;
+					}
+					if ( $2 > *countGroups )
+						frAddGroup(&yyget_extra(scanner)->fwdRefs, $2, @2.first_line, @2.first_column, @2.last_column);
+					if ( !push_flags(yyget_extra(scanner)) )
+					{ yyerror(&@2, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); YYABORT; }
 					val.iVal = $2;
 					$$ = con(AST_COND_GROUP_NUM, val);
 				}
 				| T_KW_GRUPPO group_name
 				{
 					Valore val;
+					HashTable *pDati = NULL;
+					HashTable **ht = yyget_extra(scanner)->pHT_NamedGroups;
+					int rGroup = parse_cond_r_group($2);
+					if ( (!ht || htFind(ht, $2, &pDati) == -1) &&
+						 !(rGroup > 0 && rGroup <= *countGroups) &&
+						 !frAddNameOrGroup(&yyget_extra(scanner)->fwdRefs, $2, rGroup, @2.first_line, @2.first_column, @2.last_column) )
+					{
+						yyerror(&@2, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n");
+						free($2);
+						YYABORT;
+					}
+					if ( !push_flags(yyget_extra(scanner)) )
+					{ yyerror(&@2, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); free($2); YYABORT; }
 					val.strVal = $2;
 					$$ = con(AST_COND_GROUP_NAME, val);
 				}
 				| T_KW_RICORSIONE
 				{
 					Valore val;
+					if ( !push_flags(yyget_extra(scanner)) )
+					{ yyerror(&@1, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); YYABORT; }
 					val.iVal = 0;
 					$$ = con(AST_COND_RECURSE, val);
 				}
 				| T_KW_RICORSIONE T_KW_GRUPPO group_name
 				{
 					Valore val;
+					HashTable *pDati = NULL;
+					HashTable **ht = yyget_extra(scanner)->pHT_NamedGroups;
+					if ( (!ht || htFind(ht, $3, &pDati) == -1) &&
+						 !frAddName(&yyget_extra(scanner)->fwdRefs, $3, @3.first_line, @3.first_column, @3.last_column) )
+					{
+						yyerror(&@3, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n");
+						free($3);
+						YYABORT;
+					}
+					if ( !push_flags(yyget_extra(scanner)) )
+					{ yyerror(&@3, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); free($3); YYABORT; }
 					val.strVal = $3;
 					$$ = con(AST_COND_NAMED_RECURSE, val);
 				}
 				| T_KW_DEFINE
 				{
 					Valore val;
+					if ( !push_flags(yyget_extra(scanner)) )
+					{ yyerror(&@1, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); YYABORT; }
 					val.iVal = 0;
 					$$ = con(AST_COND_DEFINE, val);
 				}
-				| lookaround { $$ = $1; }
+				| lookaround
+				{
+					if ( !push_flags(yyget_extra(scanner)) )
+					{ yyerror(&@1, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); freeNode($1); YYABORT; }
+					$$ = $1;
+				}
 				;
 
 conditional:
 				T_KW_SE T_KW_CONDIZIONE T_LPAREN cond_head T_RPAREN T_KW_ALLORA T_LPAREN re T_RPAREN
 				{
+					pop_flags(yyget_extra(scanner));
 					$$ = opr(AST_CONDITIONAL, 2, $4, $8);
 				}
 				| T_KW_SE T_KW_CONDIZIONE T_LPAREN cond_head T_RPAREN T_KW_ALLORA T_LPAREN re T_RPAREN T_KW_ALTRIMENTI T_LPAREN re T_RPAREN
 				{
+					pop_flags(yyget_extra(scanner));
 					$$ = opr(AST_CONDITIONAL, 3, $4, $8, $12);
 				}
 				;
@@ -308,6 +407,7 @@ inline_flags:
 						$$ = NULL;
 						YYABORT;
 					}
+					apply_dupnames_flag(&yyget_extra(scanner)->dupNames, $2);
 					val.strVal = $2;
 					$$ = con(AST_INLINE_FLAGS, val);
 				}
@@ -346,21 +446,45 @@ anchor:
 				}
 				;
 				
-lookaround:		T_KW_SE T_KW_E T_KW_SOLO T_KW_SE T_KW_SEGUITO T_KW_DA T_LPAREN re T_RPAREN
+lookaround:		T_KW_SE T_KW_E T_KW_SOLO T_KW_SE T_KW_SEGUITO T_KW_DA T_LPAREN
 				{
-					$$ = opr(AST_POSITIVE_LOOKAHEAD, 1, $8);
+					if ( !push_flags(yyget_extra(scanner)) )
+					{ yyerror(&@7, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); YYABORT; }
 				}
-				| T_KW_SE T_KW_E T_KW_SOLO T_KW_SE T_KW_NON T_KW_SEGUITO T_KW_DA T_LPAREN re T_RPAREN
+				re T_RPAREN
 				{
-					$$ = opr(AST_NEGATIVE_LOOKAHEAD, 1, $9);
+					pop_flags(yyget_extra(scanner));
+					$$ = opr(AST_POSITIVE_LOOKAHEAD, 1, $9);
 				}
-				| T_KW_SE T_KW_E T_KW_SOLO T_KW_SE T_KW_PRECEDUTO T_KW_DA T_LPAREN re T_RPAREN
+				| T_KW_SE T_KW_E T_KW_SOLO T_KW_SE T_KW_NON T_KW_SEGUITO T_KW_DA T_LPAREN
 				{
-					$$ = opr(AST_POSITIVE_LOOKBEHIND, 1, $8);
+					if ( !push_flags(yyget_extra(scanner)) )
+					{ yyerror(&@8, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); YYABORT; }
 				}
-				| T_KW_SE T_KW_E T_KW_SOLO T_KW_SE T_KW_NON T_KW_PRECEDUTO T_KW_DA T_LPAREN re T_RPAREN
+				re T_RPAREN
 				{
-					$$ = opr(AST_NEGATIVE_LOOKBEHIND, 1, $9);
+					pop_flags(yyget_extra(scanner));
+					$$ = opr(AST_NEGATIVE_LOOKAHEAD, 1, $10);
+				}
+				| T_KW_SE T_KW_E T_KW_SOLO T_KW_SE T_KW_PRECEDUTO T_KW_DA T_LPAREN
+				{
+					if ( !push_flags(yyget_extra(scanner)) )
+					{ yyerror(&@7, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); YYABORT; }
+				}
+				re T_RPAREN
+				{
+					pop_flags(yyget_extra(scanner));
+					$$ = opr(AST_POSITIVE_LOOKBEHIND, 1, $9);
+				}
+				| T_KW_SE T_KW_E T_KW_SOLO T_KW_SE T_KW_NON T_KW_PRECEDUTO T_KW_DA T_LPAREN
+				{
+					if ( !push_flags(yyget_extra(scanner)) )
+					{ yyerror(&@8, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); YYABORT; }
+				}
+				re T_RPAREN
+				{
+					pop_flags(yyget_extra(scanner));
+					$$ = opr(AST_NEGATIVE_LOOKBEHIND, 1, $10);
 				}
 				;				
 			
@@ -526,18 +650,41 @@ elementary_re:
 				| T_KW_CHIAMATA T_KW_A T_KW_GRUPPO T_INTEGER
 				{
 					Valore val;
+					if ( $4 > *countGroups )
+						frAddGroup(&yyget_extra(scanner)->fwdRefs, $4, @4.first_line, @4.first_column, @4.last_column);
 					val.iVal = $4;
 					$$ = con(AST_RECURSE, val);
 				}
 				| T_KW_CHIAMATA T_KW_A T_KW_GRUPPO T_KW_RELATIVO T_REL_INTEGER
 				{
 					Valore val;
+					if ( $5 == 0 || ($5 < 0 && -$5 > *countGroups) )
+					{
+						char szError[1024];
+						snprintf(szError, sizeof(szError), "chiamata a gruppo: riferimento relativo %d non valido. I gruppi precedenti sono %d.\n", $5, *countGroups);
+						yyerror(&@5, scanner, pTree, szInput, countGroups, szError);
+						YYABORT;
+					}
+					if ( $5 > 0 )
+					{
+						int target = ($5 > INT_MAX - *countGroups) ? INT_MAX : *countGroups + $5;
+						frAddGroup(&yyget_extra(scanner)->fwdRefs, target, @5.first_line, @5.first_column, @5.last_column);
+					}
 					val.iVal = $5;
 					$$ = con(AST_REL_RECURSE, val);
 				}
 				| T_KW_CHIAMATA T_KW_A T_KW_GRUPPO group_name
 				{
 					Valore val;
+					HashTable *pDati = NULL;
+					HashTable **ht = yyget_extra(scanner)->pHT_NamedGroups;
+					if ( (!ht || htFind(ht, $4, &pDati) == -1) &&
+						 !frAddName(&yyget_extra(scanner)->fwdRefs, $4, @4.first_line, @4.first_column, @4.last_column) )
+					{
+						yyerror(&@4, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n");
+						free($4);
+						YYABORT;
+					}
 					val.strVal = $4;
 					$$ = con(AST_NAMED_RECURSE, val);
 				}
@@ -578,51 +725,91 @@ elementary_re:
 				;
 
 group:
-				T_LPAREN { (*countGroups)++; } re T_RPAREN
+				T_LPAREN
 				{
+					(*countGroups)++;
+					if ( !push_flags(yyget_extra(scanner)) )
+					{ yyerror(&@1, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); YYABORT; }
+				}
+				re T_RPAREN
+				{
+					pop_flags(yyget_extra(scanner));
 					$$ = opr(AST_GROUP, 1, $3);
 				}
-				| T_KW_GRUPPO T_KW_NON T_KW_CATTURANTE T_LPAREN re T_RPAREN
+				| T_KW_GRUPPO T_KW_NON T_KW_CATTURANTE T_LPAREN
 				{
-					$$ = opr(AST_NONCAP_GROUP, 1, $5);
+					if ( !push_flags(yyget_extra(scanner)) )
+					{ yyerror(&@4, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); YYABORT; }
+				}
+				re T_RPAREN
+				{
+					pop_flags(yyget_extra(scanner));
+					$$ = opr(AST_NONCAP_GROUP, 1, $6);
 				}
 				| T_KW_GRUPPO group_name T_LPAREN
 				{
+					MyLexParam *pParam = yyget_extra(scanner);
 					HashTable *pDati = NULL;
-					HashTable **ht = yyget_extra(scanner)->pHT_NamedGroups;
+					HashTable **ht = pParam->pHT_NamedGroups;
 					(*countGroups)++;
-					if ( ht && htFind(ht, $2, &pDati) == -1 )
+					if ( ht && htFind(ht, $2, &pDati) != -1 )
+					{
+						if ( !pParam->dupNames )
+						{
+							char szError[1024];
+							snprintf(szError, sizeof(szError), "nome di gruppo duplicato '%s' senza (?J).\n", $2);
+							yyerror(&@2, scanner, pTree, szInput, countGroups, szError);
+							YYABORT;
+						}
+					}
+					else if ( ht )
+					{
 						htInsert(ht, $2, "", "");
+					}
+					if ( !push_flags(pParam) )
+					{ yyerror(&@3, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); YYABORT; }
 				}
 				re T_RPAREN
 				{
 					Valore val;
 					nodeType *pName;
+					pop_flags(yyget_extra(scanner));
 					val.strVal = $2;
 					pName = con(AST_GROUP_NAME, val);
 					$$ = opr(AST_NAMED_GROUP, 2, pName, $5);
 				}
-				| T_KW_GRUPPO T_KW_CON T_KW_OPZIONI group_name T_LPAREN re T_RPAREN
+				| T_KW_GRUPPO T_KW_CON T_KW_OPZIONI group_name T_LPAREN
 				{
-					Valore val;
-					nodeType *pFlags;
+					MyLexParam *pParam = yyget_extra(scanner);
 					if ( !is_valid_flags($4) )
 					{
 						char szError[1024];
 						snprintf(szError, sizeof(szError), "opzioni regex non valide '%s'.\n", $4);
 						yyerror(&@4, scanner, pTree, szInput, countGroups, szError);
-						free($4);
-						freeNode($6);
-						$$ = NULL;
 						YYABORT;
 					}
+					if ( !push_flags(pParam) )
+					{ yyerror(&@5, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); YYABORT; }
+					apply_dupnames_flag(&pParam->dupNames, $4);
+				}
+				re T_RPAREN
+				{
+					Valore val;
+					nodeType *pFlags;
+					pop_flags(yyget_extra(scanner));
 					val.strVal = $4;
 					pFlags = con(AST_INLINE_FLAGS, val);
-					$$ = opr(AST_FLAGS_GROUP, 2, pFlags, $6);
+					$$ = opr(AST_FLAGS_GROUP, 2, pFlags, $7);
 				}
-				| T_KW_GRUPPO T_KW_ATOMICO T_LPAREN re T_RPAREN
+				| T_KW_GRUPPO T_KW_ATOMICO T_LPAREN
 				{
-					$$ = opr(AST_ATOMIC_GROUP, 1, $4);
+					if ( !push_flags(yyget_extra(scanner)) )
+					{ yyerror(&@3, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); YYABORT; }
+				}
+				re T_RPAREN
+				{
+					pop_flags(yyget_extra(scanner));
+					$$ = opr(AST_ATOMIC_GROUP, 1, $5);
 				}
 				;
 
