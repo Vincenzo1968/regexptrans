@@ -34,7 +34,8 @@ regexes=(
   '[\cA-\cZ]'
   '\((?:[^()]++|(?R))*\)'
   '(a)(?(1)yes|no)|foo(*SKIP)(*F)'
-  '(?|(a)|(b))\1' '(?|(a)(b)|(c))(?2)' '(?|(?<m>a)|(?<m>b))\k<m>' '(?|(?:(a)|(b))|(c))(d)\3' '(?|(?<a>x)|(?<a>y))(?J)(?<a>z)'
+  '(?|(a)|(b))\1'
+  '(?x) a b # commento' '(?x: a + ) b' '(?x) [a b] \ \#' '(?x)(?-x) a b' $'(?x) a # comm\n b' '(?|(a)(b)|(c))(?2)' '(?|(?<m>a)|(?<m>b))\k<m>' '(?|(?:(a)|(b))|(c))(d)\3' '(?|(?<a>x)|(?<a>y))(?J)(?<a>z)'
   '[a-c-e]' '[a-c--e]' '[[:digit:]-a]' '(a)(?(-1)x|y)' '(?(+1)x|y)(a)'
   '(?<!foo)(?>\d+|bar)'
   '(?<n>a)(?&n)'
@@ -74,6 +75,11 @@ atteso() {
     '[a-c-e]')                       printf '%s' '[a-c\-e]' ;;
     '[a-c--e]')                      printf '%s' '[a-c\-\-e]' ;;
     '[[:digit:]-a]')                 printf '%s' '[\d\-a]' ;;
+    '(?x) a b # commento')           printf '%s' '(?x)ab' ;;
+    '(?x: a + ) b')                  printf '%s' '(?x:a+) b' ;;
+    '(?x) [a b] \ \#')              printf '%s' '(?x)[a b] #' ;;
+    '(?x)(?-x) a b')                 printf '%s' '(?x)(?-x) a b' ;;
+    $'(?x) a # comm\n b')            printf '%s' '(?x)ab' ;;
     '(?<n>a)\g<n>')                  printf '%s' '(?<n>a)(?&n)' ;;
     "(?<n>a)\g'n'")                 printf '%s' '(?<n>a)(?&n)' ;;
     '(a)\g<1>')                      printf '%s' '(a)(?1)' ;;

@@ -73,12 +73,11 @@ if [ "$#" -gt 0 ]; then
   step_invalid=()
 else
   step_valid=(
-    '(?|(a)|(b))\1' '(?|(a)(b)|(c))(?2)' '(?|(?<m>a)|(?<m>b))\k<m>'
-    '(?|(?:(a)|(b))|(c))(d)\3' '(?|(?<a>x)|(?<a>y))(?J)(?<a>z)'
+    '(?x) a b # commento' '(?x: a + ) b' '(?x) [a b] \ \#'
+    '(?x)(?-x) a b' $'(?x) a # comm\n b' '(?:(?x) a ) b'
   )
   step_invalid=(
-    '(?|(?<a>x)|(?<b>y))' '(?J)(?|(?<a>x)|(?<b>y))'
-    '(?|(a)|(b))\2' '(?|(?<a>x)|(?<a>y)(?<a>z))' '(?|(?<m>a)|(b))(?<m>c)'
+    '(?x) [z-a]' '(?x) (a) \2' $'(?x) a # comm\n [z-a]'
   )
 fi
 

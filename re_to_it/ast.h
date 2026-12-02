@@ -174,6 +174,10 @@ typedef struct _MyLexParam
 	int flagsCap;
 	char **groupNames;
 	int groupNamesCap;
+	int xMode;
+	int *xStack;
+	int xDepth;
+	int xCap;
 	AstArena arena;
 } MyLexParam;
 

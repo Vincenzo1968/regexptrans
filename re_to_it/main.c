@@ -844,6 +844,21 @@ static nodeType* extractAnchor(nodeType *pTree, int anchorType, int side, int *b
 	return pTree;
 }
 
+static void print_header_comment(const char *pat)
+{
+	fprintf(stdout, "\n# L'espressione regolare '");
+	for ( ; *pat; pat++ )
+	{
+		if ( *pat == '\n' )
+			fputs("\\n", stdout);
+		else if ( *pat == '\r' )
+			fputs("\\r", stdout);
+		else
+			fputc(*pat, stdout);
+	}
+	fprintf(stdout, "' si legge:\n\n");
+}
+
 int main ( int argc, char * argv[] )
 {
 	yyscan_t scanner = NULL;
@@ -868,6 +883,10 @@ int main ( int argc, char * argv[] )
 	lexParam.flagsCap = 0;
 	lexParam.groupNames = NULL;
 	lexParam.groupNamesCap = 0;
+	lexParam.xMode = 0;
+	lexParam.xStack = NULL;
+	lexParam.xDepth = 0;
+	lexParam.xCap = 0;
 	arenaInit(&lexParam.arena, 4096);
 	
 	if ( argc != 2 )
@@ -882,7 +901,7 @@ int main ( int argc, char * argv[] )
 
 	if ( strcmp(argv[1], "^$") == 0 )
 	{
-		fprintf(stdout, "\n# L'espressione regolare '%s' si legge:\n\n", argv[1]);
+		print_header_comment(argv[1]);
 		fprintf(stdout, "linea /*(o stringa)*/ vuota\n\n");
 		free(strNew);
 		return 0;
@@ -926,7 +945,7 @@ int main ( int argc, char * argv[] )
 		goto uscita;
 	}
 
-	fprintf(stdout, "\n# L'espressione regolare '%s' si legge:\n\n", argv[1]);
+	print_header_comment(argv[1]);
 	
 	pTree = extractAnchor(pTree, AST_ANCHOR_BEGIN, 0, &bBegin);
 	pTree = extractAnchor(pTree, AST_ANCHOR_END, 1, &bEnd);
@@ -952,6 +971,7 @@ uscita:
 
 	free(lexParam.flagsStack);
 	free(lexParam.groupNames);
+	free(lexParam.xStack);
 		
 	if ( scanner )
 		yylex_destroy(scanner);

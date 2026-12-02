@@ -84,6 +84,43 @@ static int parse_number(const char *s, int *pValue)
 	return 1;
 }
 
+static void push_x_mode(MyLexParam *p)
+{
+	if ( p->xDepth >= p->xCap )
+	{
+		int newCap = (p->xCap == 0) ? 16 : p->xCap * 2;
+		int *tmp;
+		if ( newCap < p->xCap )
+			return;
+		tmp = (int *)realloc(p->xStack, (size_t)newCap * sizeof(int));
+		if ( !tmp )
+			return;
+		p->xStack = tmp;
+		p->xCap = newCap;
+	}
+	p->xStack[p->xDepth++] = p->xMode;
+}
+
+static void pop_x_mode(MyLexParam *p)
+{
+	if ( p->xDepth > 0 )
+		p->xMode = p->xStack[--p->xDepth];
+}
+
+static void apply_x_flag(int *pXMode, const char *s)
+{
+	int neg = 0;
+	if ( !s )
+		return;
+	for ( ; *s; s++ )
+	{
+		if ( *s == '-' )
+			neg = 1;
+		else if ( *s == 'x' )
+			*pXMode = neg ? 0 : 1;
+	}
+}
+
 #define RETURN_NUMBER(text, token) \
 	do { \
 		if ( !parse_number((text), &(yylval->iValue)) ) \
@@ -97,6 +134,7 @@ static int parse_number(const char *s, int *pValue)
 %x literal
 %x uni
 %x unineg
+%x ext_comment
 
 UTF8_2  [\xC2-\xDF][\x80-\xBF]
 UTF8_3  \xE0[\xA0-\xBF][\x80-\xBF]|[\xE1-\xEC\xEE\xEF][\x80-\xBF]{2}|\xED[\x80-\x9F][\x80-\xBF]
@@ -104,13 +142,13 @@ UTF8_4  \xF0[\x90-\xBF][\x80-\xBF]{2}|[\xF1-\xF3][\x80-\xBF]{3}|\xF4[\x80-\x8F][
 UTF8_CH {UTF8_2}|{UTF8_3}|{UTF8_4}
 
 %%
-"(?="				{return T_OPEN_POSITIVE_LOOKAHEAD;}
-"(?!"				{return T_OPEN_NEGATIVE_LOOKAHEAD;}
-"(?<="				{return T_OPEN_POSITIVE_LOOKBEHIND;}
-"(?<!"				{return T_OPEN_NEGATIVE_LOOKBEHIND;}
-"(?:"				{return T_OPEN_NONCAP_GROUP;}
-"(?>"				{return T_OPEN_ATOMIC_GROUP;}
-"(?|"				{return T_OPEN_BRANCH_RESET_GROUP;}
+"(?="				{push_x_mode(yyextra); return T_OPEN_POSITIVE_LOOKAHEAD;}
+"(?!"				{push_x_mode(yyextra); return T_OPEN_NEGATIVE_LOOKAHEAD;}
+"(?<="				{push_x_mode(yyextra); return T_OPEN_POSITIVE_LOOKBEHIND;}
+"(?<!"				{push_x_mode(yyextra); return T_OPEN_NEGATIVE_LOOKBEHIND;}
+"(?:"				{push_x_mode(yyextra); return T_OPEN_NONCAP_GROUP;}
+"(?>"				{push_x_mode(yyextra); return T_OPEN_ATOMIC_GROUP;}
+"(?|"				{push_x_mode(yyextra); return T_OPEN_BRANCH_RESET_GROUP;}
 "(?R)"				|
 "(?0)"				{yylval->iValue = 0; return T_RECURSE;}
 "(?"[1-9][0-9]*")"	{RETURN_NUMBER(yytext + 2, T_RECURSE);}
@@ -123,30 +161,34 @@ UTF8_CH {UTF8_2}|{UTF8_3}|{UTF8_4}
 									yylval->strValue = dup_slice(yytext, 4, yyleng - 5);
 									return T_NAMED_RECURSE;
 								}
-"(?("[1-9][0-9]*")"	{RETURN_NUMBER(yytext + 3, T_OPEN_COND_NUM);}
-"(?("[+-][1-9][0-9]*")"	{RETURN_NUMBER(yytext + 3, T_OPEN_COND_REL);}
+"(?("[1-9][0-9]*")"	{push_x_mode(yyextra); RETURN_NUMBER(yytext + 3, T_OPEN_COND_NUM);}
+"(?("[+-][1-9][0-9]*")"	{push_x_mode(yyextra); RETURN_NUMBER(yytext + 3, T_OPEN_COND_REL);}
 "(?("<[A-Za-z_][A-Za-z0-9_]*">)"	{
+										push_x_mode(yyextra);
 										yylval->strValue = dup_slice(yytext, 4, yyleng - 6);
 										return T_OPEN_COND_QUOTED_NAME;
 									}
 "(?('"[A-Za-z_][A-Za-z0-9_]*"')"	{
+										push_x_mode(yyextra);
 										yylval->strValue = dup_slice(yytext, 4, yyleng - 6);
 										return T_OPEN_COND_QUOTED_NAME;
 									}
-"(?("(R|0)")"		{return T_OPEN_COND_RECURSE;}
+"(?("(R|0)")"		{push_x_mode(yyextra); return T_OPEN_COND_RECURSE;}
 "(?(R&"[A-Za-z_][A-Za-z0-9_]*")"	{
+										push_x_mode(yyextra);
 										yylval->strValue = dup_slice(yytext, 5, yyleng - 6);
 										return T_OPEN_COND_NAMED_RECURSE;
 									}
-"(?(DEFINE)"		{return T_OPEN_COND_DEFINE;}
+"(?(DEFINE)"		{push_x_mode(yyextra); return T_OPEN_COND_DEFINE;}
 "(?("[A-Za-z_][A-Za-z0-9_]*")"	{
+									push_x_mode(yyextra);
 									yylval->strValue = dup_slice(yytext, 3, yyleng - 4);
 									return T_OPEN_COND_NAME;
 								}
-"(?(?="				{return T_OPEN_COND_POS_LA;}
-"(?(?!"				{return T_OPEN_COND_NEG_LA;}
-"(?(?<="			{return T_OPEN_COND_POS_LB;}
-"(?(?<!"			{return T_OPEN_COND_NEG_LB;}
+"(?(?="				{push_x_mode(yyextra); push_x_mode(yyextra); return T_OPEN_COND_POS_LA;}
+"(?(?!"				{push_x_mode(yyextra); push_x_mode(yyextra); return T_OPEN_COND_NEG_LA;}
+"(?(?<="			{push_x_mode(yyextra); push_x_mode(yyextra); return T_OPEN_COND_POS_LB;}
+"(?(?<!"			{push_x_mode(yyextra); push_x_mode(yyextra); return T_OPEN_COND_NEG_LB;}
 "(*"[A-Z]+(":"[^)]*)?")"	|
 "(*:"[^)]*")"		{
 						yylval->strValue = dup_slice(yytext, 2, yyleng - 3);
@@ -154,14 +196,17 @@ UTF8_CH {UTF8_2}|{UTF8_3}|{UTF8_4}
 					}
 
 "(?<"[A-Za-z_][A-Za-z0-9_]*">"	{
+									push_x_mode(yyextra);
 									yylval->strValue = dup_slice(yytext, 3, yyleng - 4);
 									return T_OPEN_NAMED_GROUP;
 								}
 "(?'"[A-Za-z_][A-Za-z0-9_]*"'"	{
+									push_x_mode(yyextra);
 									yylval->strValue = dup_slice(yytext, 3, yyleng - 4);
 									return T_OPEN_NAMED_GROUP;
 								}
 "(?P<"[A-Za-z_][A-Za-z0-9_]*">"	{
+									push_x_mode(yyextra);
 									yylval->strValue = dup_slice(yytext, 4, yyleng - 5);
 									return T_OPEN_NAMED_GROUP;
 								}
@@ -171,10 +216,13 @@ UTF8_CH {UTF8_2}|{UTF8_3}|{UTF8_4}
 								}
 "(?"([imsxUJ]+|"-"[imsxUJ]+|[imsxUJ]+"-"[imsxUJ]+)")"	{
 														yylval->strValue = dup_slice(yytext, 2, yyleng - 3);
+														apply_x_flag(&yyextra->xMode, yylval->strValue);
 														return T_INLINE_FLAGS;
 													}
 "(?"([imsxUJ]+|"-"[imsxUJ]+|[imsxUJ]+"-"[imsxUJ]+)":"	{
 														yylval->strValue = dup_slice(yytext, 2, yyleng - 3);
+														push_x_mode(yyextra);
+														apply_x_flag(&yyextra->xMode, yylval->strValue);
 														return T_OPEN_FLAGS_GROUP;
 													}
 
@@ -693,8 +741,8 @@ UTF8_CH {UTF8_2}|{UTF8_3}|{UTF8_4}
 "+"					{return T_PLUS;}
 "*"					{return T_STAR;}
 "?"					{return T_QUESTION;}
-"("					{return T_LPAREN;}
-")"					{return T_RPAREN;}
+"("					{push_x_mode(yyextra); return T_LPAREN;}
+")"					{pop_x_mode(yyextra); return T_RPAREN;}
 <INITIAL,class>\\0[0-7]{1,2}	{
 						yylval->strValue = (char*)malloc(strlen(yytext));
 						strcpy(yylval->strValue, &yytext[1]);
@@ -923,6 +971,30 @@ UTF8_CH {UTF8_2}|{UTF8_3}|{UTF8_4}
 					}
 
 "."					{yyextra->bFirstClass = 0; return T_ANY;}
+<INITIAL>[ \t\r\n\f\v]	{
+						if ( !yyextra->xMode )
+						{
+							yylval->utf8Value[0] = yytext[0];
+							yylval->utf8Value[1] = '\0';
+							yyextra->bFirstClass = 0;
+							return T_CHAR;
+						}
+					}
+<INITIAL>"#"		{
+						if ( yyextra->xMode )
+						{
+							BEGIN(ext_comment);
+						}
+						else
+						{
+							yylval->utf8Value[0] = '#';
+							yylval->utf8Value[1] = '\0';
+							yyextra->bFirstClass = 0;
+							return T_CHAR;
+						}
+					}
+<ext_comment>[^\n]+	{}
+<ext_comment>\n		{BEGIN(INITIAL);}
 <INITIAL,class>{UTF8_CH}	{
 						memcpy(yylval->utf8Value, yytext, yyleng);
 						yylval->utf8Value[yyleng] = '\0';
