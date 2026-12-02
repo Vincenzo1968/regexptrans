@@ -335,16 +335,12 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 		}
 		else if ( pTree->type1 == AST_UNICODE_BLOCK )
 		{
-			HashTable *pDati = NULL;
-			htFind(pParams->pHT_UnicodeBlocks, pTree->u.con.value.strVal, &pDati);
 			emit_str(pParams, "\\p{");
 			emit_str(pParams, pTree->u.con.value.strVal);
 			emit_char(pParams, '}');
 		}
 		else if ( pTree->type1 == AST_UNICODE_BLOCK_NEG )
 		{
-			HashTable *pDati = NULL;
-			htFind(pParams->pHT_UnicodeBlocks, pTree->u.con.value.strVal, &pDati);
 			emit_str(pParams, "\\P{");
 			emit_str(pParams, pTree->u.con.value.strVal);
 			emit_char(pParams, '}');
@@ -584,10 +580,10 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 				nodeType *c = pTree->u.opr.op[0];
 				if ( c->type == typeCon )
 				{
-					if ( c->type1 == AST_COND_GROUP_NUM )
+					if ( c->type1 == AST_COND_GROUP_NUM || c->type1 == AST_COND_GROUP_REL )
 					{
 						char buf[32];
-						sprintf(buf, "%d", c->u.con.value.iVal);
+						sprintf(buf, (c->type1 == AST_COND_GROUP_REL) ? "%+d" : "%d", c->u.con.value.iVal);
 						emit_str(pParams, buf);
 					}
 					else if ( c->type1 == AST_COND_GROUP_NAME )
@@ -824,8 +820,6 @@ int main ( int argc, char * argv[] )
 	
 	int exitCode = EXIT_SUCCESS;
 
-	lexParam.pHT_UnicodeScripts = NULL;
-	lexParam.pHT_UnicodeBlocks = NULL;
 	lexParam.pHT_NamedGroups = NULL;
 	frInit(&lexParam.fwdRefs);
 	lexParam.dupNames = 0;
@@ -846,27 +840,7 @@ int main ( int argc, char * argv[] )
 		return EXIT_FAILURE;
 	}		
 	
-	lexParam.pHT_UnicodeScripts = (HashTable**)malloc(sizeof(HashTable*) * HT_SIZE);
-	if ( !lexParam.pHT_UnicodeScripts )
-	{
-		fprintf(stderr, "Impossibile creare l'hashtable per unicode scripts.\n");
-		return EXIT_FAILURE;		
-	}
-	for (i = 0; i < HT_SIZE; i++)
-	{
-		lexParam.pHT_UnicodeScripts[i] = NULL;
-	}
-	
-	lexParam.pHT_UnicodeBlocks = (HashTable**)malloc(sizeof(HashTable*) * HT_SIZE);
-	if ( !lexParam.pHT_UnicodeBlocks )
-	{
-		fprintf(stderr, "Impossibile creare l'hashtable per unicode blocks.\n");
-		return EXIT_FAILURE;		
-	}
-	for (i = 0; i < HT_SIZE; i++)
-	{
-		lexParam.pHT_UnicodeBlocks[i] = NULL;
-	}
+
 	
 	lexParam.pHT_NamedGroups = (HashTable**)malloc(sizeof(HashTable*) * HT_SIZE);
 	if ( !lexParam.pHT_NamedGroups )
@@ -878,13 +852,7 @@ int main ( int argc, char * argv[] )
 	for (i = 0; i < HT_SIZE; i++)
 		lexParam.pHT_NamedGroups[i] = NULL;
 		
-	ret = initUnicodeScriptsTable(lexParam.pHT_UnicodeScripts);
-	if ( ret != 1 )
-		goto uscita;	
-		
-	ret = initUnicodeBlocksTable(lexParam.pHT_UnicodeBlocks);
-	if ( ret != 1 )
-		goto uscita;
+
 	
 	lexParam.szString[0] = '\0';
 	lexParam.indexString = 0;
@@ -896,7 +864,6 @@ int main ( int argc, char * argv[] )
 	yyset_in(in, scanner);
 	
 	initTranslateParams(&tParams);
-	tParams.pHT_UnicodeBlocks = lexParam.pHT_UnicodeBlocks;
 						
 							
 	ret = yyparse(scanner, &pTree, argv[1], &countGroups);
@@ -928,11 +895,6 @@ uscita:
 
 	fclose(in);
 	
-	if ( NULL != lexParam.pHT_UnicodeScripts )
-		htFree(lexParam.pHT_UnicodeScripts);
-		
-	if ( NULL != lexParam.pHT_UnicodeBlocks )
-		htFree(lexParam.pHT_UnicodeBlocks);
 		
 	frFree(&lexParam.fwdRefs);
 

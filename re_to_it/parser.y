@@ -213,7 +213,7 @@ static char *normalize_backtrack_verb(const char *s)
 %token T_OPEN_ATOMIC_GROUP T_OPEN_COND_RECURSE T_OPEN_COND_DEFINE
 %token T_OPEN_COND_POS_LA T_OPEN_COND_NEG_LA T_OPEN_COND_POS_LB T_OPEN_COND_NEG_LB
 %token <cValue> T_CONTROL_CHAR
-%token <iValue> T_RECURSE T_REL_RECURSE T_OPEN_COND_NUM
+%token <iValue> T_RECURSE T_REL_RECURSE T_OPEN_COND_NUM T_OPEN_COND_REL
 %token <strValue> T_NAMED_RECURSE T_OPEN_COND_NAME T_OPEN_COND_QUOTED_NAME T_OPEN_COND_NAMED_RECURSE T_BACKTRACK_VERB
 %token <cValue> T_ESCAPE_UNKNOWN
 %token <iValue> T_G_BACKREF T_REL_BACKREF
@@ -224,7 +224,7 @@ static char *normalize_backtrack_verb(const char *s)
 
 %type <nPtr> char any unicode_any unicode_prop unicode_prop_neg backref nul octal hex unicode inline_flags
 %type <nPtr> goal re branch simple_re concatenation basic_re star plus question reprange
-%type <nPtr> anchor lookaround group elementary_re set positive_set negative_set set_items set_item range_endpoint range
+%type <nPtr> anchor lookaround group elementary_re set positive_set negative_set set_items set_item range_endpoint range posix_char range_seq posix_seq
 
 %lex-param {void * scanner}
 %parse-param {void * scanner}
@@ -904,90 +904,7 @@ char:
 					val.cVal = $1;
 					$$ = con(AST_SPECIALCHAR, val);
 				}
-				| T_POSIX_ALNUM
-				{
-					Valore val;
-					val.cVal = $1;
-					$$ = con(AST_POSIX_ALNUM, val);				
-				}
-				| T_POSIX_ALPHA
-				{
-					Valore val;
-					val.cVal = $1;
-					$$ = con(AST_POSIX_ALPHA, val);				
-				}
-				| T_POSIX_ASCII
-				{
-					Valore val;
-					val.cVal = $1;
-					$$ = con(AST_POSIX_ASCII, val);				
-				}
-				| T_POSIX_BLANK
-				{
-					Valore val;
-					val.cVal = $1;
-					$$ = con(AST_POSIX_BLANK, val);				
-				}
-				| T_POSIX_CNTRL
-				{
-					Valore val;
-					val.cVal = $1;
-					$$ = con(AST_POSIX_CNTRL, val);				
-				}
-				| T_POSIX_DIGIT
-				{
-					Valore val;
-					val.cVal = $1;
-					$$ = con(AST_POSIX_DIGIT, val);				
-				}
-				| T_POSIX_GRAPH
-				{
-					Valore val;
-					val.cVal = $1;
-					$$ = con(AST_POSIX_GRAPH, val);				
-				}
-				| T_POSIX_LOWER
-				{
-					Valore val;
-					val.cVal = $1;
-					$$ = con(AST_POSIX_LOWER, val);				
-				}
-				| T_POSIX_PRINT
-				{
-					Valore val;
-					val.cVal = $1;
-					$$ = con(AST_POSIX_PRINT, val);				
-				}
-				| T_POSIX_PUNCT
-				{
-					Valore val;
-					val.cVal = $1;
-					$$ = con(AST_POSIX_PUNCT, val);				
-				}
-				| T_POSIX_SPACE
-				{
-					Valore val;
-					val.cVal = $1;
-					$$ = con(AST_POSIX_SPACE, val);				
-				}
-				| T_POSIX_UPPER
-				{
-					Valore val;
-					val.cVal = $1;
-					$$ = con(AST_POSIX_UPPER, val);				
-				}
-				| T_POSIX_WORD
-				{
-					Valore val;
-					val.cVal = $1;
-					$$ = con(AST_POSIX_WORD, val);				
-				}
-				| T_POSIX_XDIGIT
-				{
-					Valore val;
-					val.cVal = $1;
-					$$ = con(AST_POSIX_XDIGIT, val);
-				}				
+
 				| T_POSIX_UNKNOWN
 				{					
 					char szError[1024];
@@ -1105,6 +1022,23 @@ range_endpoint:
 				| nul {$$ = $1;}
 				;
 
+posix_char:
+				T_POSIX_ALNUM { Valore val; val.cVal = $1; $$ = con(AST_POSIX_ALNUM, val); }
+				| T_POSIX_ALPHA { Valore val; val.cVal = $1; $$ = con(AST_POSIX_ALPHA, val); }
+				| T_POSIX_ASCII { Valore val; val.cVal = $1; $$ = con(AST_POSIX_ASCII, val); }
+				| T_POSIX_BLANK { Valore val; val.cVal = $1; $$ = con(AST_POSIX_BLANK, val); }
+				| T_POSIX_CNTRL { Valore val; val.cVal = $1; $$ = con(AST_POSIX_CNTRL, val); }
+				| T_POSIX_DIGIT { Valore val; val.cVal = $1; $$ = con(AST_POSIX_DIGIT, val); }
+				| T_POSIX_GRAPH { Valore val; val.cVal = $1; $$ = con(AST_POSIX_GRAPH, val); }
+				| T_POSIX_LOWER { Valore val; val.cVal = $1; $$ = con(AST_POSIX_LOWER, val); }
+				| T_POSIX_PRINT { Valore val; val.cVal = $1; $$ = con(AST_POSIX_PRINT, val); }
+				| T_POSIX_PUNCT { Valore val; val.cVal = $1; $$ = con(AST_POSIX_PUNCT, val); }
+				| T_POSIX_SPACE { Valore val; val.cVal = $1; $$ = con(AST_POSIX_SPACE, val); }
+				| T_POSIX_UPPER { Valore val; val.cVal = $1; $$ = con(AST_POSIX_UPPER, val); }
+				| T_POSIX_WORD { Valore val; val.cVal = $1; $$ = con(AST_POSIX_WORD, val); }
+				| T_POSIX_XDIGIT { Valore val; val.cVal = $1; $$ = con(AST_POSIX_XDIGIT, val); }
+				;
+
 cond_head:
 				T_OPEN_COND_NUM
 				{
@@ -1115,6 +1049,29 @@ cond_head:
 					{ yyerror(&@1, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); YYABORT; }
 					val.iVal = $1;
 					$$ = con(AST_COND_GROUP_NUM, val);
+				}
+				| T_OPEN_COND_REL
+				{
+					Valore val;
+					if ( $1 < 0 )
+					{
+						if ( -$1 > *countGroups )
+						{
+							char szError[1024];
+							snprintf(szError, sizeof(szError), "condizione: riferimento relativo %d non valido. I gruppi precedenti sono %d.\n", $1, *countGroups);
+							yyerror(&@1, scanner, pTree, szInput, countGroups, szError);
+							YYABORT;
+						}
+					}
+					else
+					{
+						int target = ($1 > INT_MAX - *countGroups) ? INT_MAX : *countGroups + $1;
+						frAddGroup(&yyget_extra(scanner)->fwdRefs, target, @1.first_line, @1.first_column, @1.last_column);
+					}
+					if ( !push_flags(yyget_extra(scanner)) )
+					{ yyerror(&@1, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); YYABORT; }
+					val.iVal = $1;
+					$$ = con(AST_COND_GROUP_REL, val);
 				}
 				| T_OPEN_COND_NAME
 				{
@@ -1232,12 +1189,41 @@ conditional:
 				| cond_head branch T_OR branch T_RPAREN
 				{
 					pop_flags(yyget_extra(scanner));
+					if ( $1->type == typeCon && $1->type1 == AST_COND_DEFINE )
+					{
+						yyerror(&@3, scanner, pTree, szInput, countGroups, "condizione DEFINE non ammette un ramo 'altrimenti'.\n");
+						freeNode($1);
+						freeNode($2);
+						freeNode($4);
+						YYABORT;
+					}
 					$$ = opr(AST_CONDITIONAL, 3, $1, $2, $4);
 				}
 				;
 
+range_seq:
+				range { $$ = $1; }
+				| range_seq T_RANGE
+				{
+					Valore val;
+					strcpy(val.utf8Val, "-");
+					$$ = opr(AST_SET_ITEMS, 2, $1, con(AST_CHAR, val));
+				}
+				;
+
+posix_seq:
+				posix_char { $$ = $1; }
+				| posix_seq T_RANGE
+				{
+					Valore val;
+					strcpy(val.utf8Val, "-");
+					$$ = opr(AST_SET_ITEMS, 2, $1, con(AST_CHAR, val));
+				}
+				;
+
 set_item:
-				range {$$ = $1;}
+				range_seq {$$ = $1;}
+				| posix_seq {$$ = $1;}
 				| range_endpoint {$$ = $1;}
 				| any {$$ = $1;}
 				| unicode_any {$$ = $1;}
@@ -1249,7 +1235,14 @@ range:
 				range_endpoint T_RANGE range_endpoint
 				{
 					uint32_t cp1 = 0, cp2 = 0;
-					if ( node_codepoint($1, &cp1) && node_codepoint($3, &cp2) && cp1 > cp2 )
+					if ( !node_codepoint($1, &cp1) || !node_codepoint($3, &cp2) )
+					{
+						yyerror(&@2, scanner, pTree, szInput, countGroups, "range non valido con classe di caratteri.\n");
+						freeNode($1);
+						freeNode($3);
+						YYABORT;
+					}
+					if ( cp1 > cp2 )
 					{
 						char szError[1024];
 						if ( $1->type1 == AST_CHAR && $3->type1 == AST_CHAR )

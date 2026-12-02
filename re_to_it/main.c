@@ -299,6 +299,10 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 		{
 			fprintf(stdout, "gruppo %d", pTree->u.con.value.iVal);
 		}
+		else if ( pTree->type1 == AST_COND_GROUP_REL )
+		{
+			fprintf(stdout, "gruppo relativo %+d", pTree->u.con.value.iVal);
+		}
 		else if ( pTree->type1 == AST_COND_GROUP_NAME )
 		{
 			fprintf(stdout, "gruppo \"%s\"", pTree->u.con.value.strVal);
@@ -375,15 +379,19 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 		}
 		else if ( pTree->type1 == AST_UNICODE_BLOCK )
 		{
-			HashTable *pDati = NULL;
-			htFind(pParams->pHT_UnicodeBlocks, pTree->u.con.value.strVal, &pDati);
-			fprintf(stdout, "un carattere unicode nel blocco %s /*(da %s a %s)*/", pDati->Key, pDati->szFrom, pDati->szTo);
-		}								
+			const UnicodeBlockInfo *pInfo = findUnicodeBlock(pTree->u.con.value.strVal);
+			if ( pInfo )
+				fprintf(stdout, "un carattere unicode nel blocco %s /*(da %s a %s)*/", pInfo->name, pInfo->from, pInfo->to);
+			else
+				fprintf(stdout, "un carattere unicode nel blocco %s", pTree->u.con.value.strVal);
+		}
 		else if ( pTree->type1 == AST_UNICODE_BLOCK_NEG )
-		{			
-			HashTable *pDati;
-			htFind(pParams->pHT_UnicodeBlocks, pTree->u.con.value.strVal, &pDati);
-			fprintf(stdout, "un carattere unicode che non appartenga al blocco %s /*(da %s a %s)*/", pDati->Key, pDati->szFrom, pDati->szTo);
+		{
+			const UnicodeBlockInfo *pInfo = findUnicodeBlock(pTree->u.con.value.strVal);
+			if ( pInfo )
+				fprintf(stdout, "un carattere unicode che non appartenga al blocco %s /*(da %s a %s)*/", pInfo->name, pInfo->from, pInfo->to);
+			else
+				fprintf(stdout, "un carattere unicode che non appartenga al blocco %s", pTree->u.con.value.strVal);
 		}												
 		else if ( pTree->type1 == AST_POSIX_ALNUM )
 		{
@@ -850,8 +858,6 @@ int main ( int argc, char * argv[] )
 	
 	int exitCode = EXIT_SUCCESS;
 	
-	lexParam.pHT_UnicodeScripts = NULL;
-	lexParam.pHT_UnicodeBlocks = NULL;
 	lexParam.pHT_NamedGroups = NULL;
 	frInit(&lexParam.fwdRefs);
 	lexParam.dupNames = 0;
@@ -877,28 +883,7 @@ int main ( int argc, char * argv[] )
 		return 0;
 	}
 	
-	lexParam.pHT_UnicodeScripts = (HashTable**)malloc(sizeof(HashTable*) * HT_SIZE);
-	if ( !lexParam.pHT_UnicodeScripts )
-	{
-		fprintf(stderr, "Impossibile creare l'hashtable per unicode scripts.\n");
-		return EXIT_FAILURE;		
-	}
-	for (i = 0; i < HT_SIZE; i++)
-	{
-		lexParam.pHT_UnicodeScripts[i] = NULL;
-	}
-	
-	lexParam.pHT_UnicodeBlocks = (HashTable**)malloc(sizeof(HashTable*) * HT_SIZE);
-	if ( !lexParam.pHT_UnicodeBlocks )
-	{
-		fprintf(stderr, "Impossibile creare l'hashtable per unicode blocks.\n");
-		return EXIT_FAILURE;		
-	}
-	for (i = 0; i < HT_SIZE; i++)
-	{
-		lexParam.pHT_UnicodeBlocks[i] = NULL;
-	}
-	
+
 	lexParam.pHT_NamedGroups = (HashTable**)malloc(sizeof(HashTable*) * HT_SIZE);
 	if ( !lexParam.pHT_NamedGroups )
 	{
@@ -909,14 +894,7 @@ int main ( int argc, char * argv[] )
 	for (i = 0; i < HT_SIZE; i++)
 		lexParam.pHT_NamedGroups[i] = NULL;
 						
-	ret = initUnicodeScriptsTable(lexParam.pHT_UnicodeScripts);
-	if ( ret != 1 )
-		goto uscita;	
-		
-	ret = initUnicodeBlocksTable(lexParam.pHT_UnicodeBlocks);
-	if ( ret != 1 )
-		goto uscita;
-	
+
 	lexParam.bFirstClass = 1;
 			
 	yylex_init_extra(&lexParam, &scanner);
@@ -927,7 +905,6 @@ int main ( int argc, char * argv[] )
 	yyset_column(0, scanner);
 	
 	initTranslateParams(&tParams);
-	tParams.pHT_UnicodeBlocks = lexParam.pHT_UnicodeBlocks;
 						
 	ret = yyparse(scanner, &pTree, argv[1], &countGroups);
 	if ( ret != 0 )
@@ -962,11 +939,6 @@ int main ( int argc, char * argv[] )
 	
 uscita:
 
-	if ( lexParam.pHT_UnicodeScripts )
-		htFree(lexParam.pHT_UnicodeScripts);
-		
-	if ( lexParam.pHT_UnicodeBlocks )
-		htFree(lexParam.pHT_UnicodeBlocks);
 
 	frFree(&lexParam.fwdRefs);
 

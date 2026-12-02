@@ -23,7 +23,6 @@
 #ifndef UNICODE_TABLES_H
 #define UNICODE_TABLES_H
 
-#include "symtab.h"
 
 typedef enum _UnicodePropertiesType
 {
@@ -163,7 +162,14 @@ typedef enum _UnicodeScriptsType
 	USCRIPT_Yi
 } UnicodeScriptsType;
 
-int initUnicodeScriptsTable(HashTable **pHashTable);
-int initUnicodeBlocksTable(HashTable **pHashTable);
+typedef struct _UnicodeBlockInfo
+{
+	const char *name;
+	const char *from;
+	const char *to;
+} UnicodeBlockInfo;
+
+int isUnicodeScript(const char *name);
+const UnicodeBlockInfo *findUnicodeBlock(const char *name);
 
 #endif // UNICODE_TABLES_H

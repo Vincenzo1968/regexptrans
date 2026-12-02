@@ -100,5 +100,4 @@ void initTranslateParams(TranslateParams *pParams)
 	pParams->bInSet = 0;
 		
 	
-	pParams->pHT_UnicodeBlocks = NULL;
 }

@@ -124,6 +124,7 @@ UTF8_CH {UTF8_2}|{UTF8_3}|{UTF8_4}
 									return T_NAMED_RECURSE;
 								}
 "(?("[1-9][0-9]*")"	{RETURN_NUMBER(yytext + 3, T_OPEN_COND_NUM);}
+"(?("[+-][1-9][0-9]*")"	{RETURN_NUMBER(yytext + 3, T_OPEN_COND_REL);}
 "(?("<[A-Za-z_][A-Za-z0-9_]*">)"	{
 										yylval->strValue = dup_slice(yytext, 4, yyleng - 6);
 										return T_OPEN_COND_QUOTED_NAME;
@@ -574,7 +575,6 @@ UTF8_CH {UTF8_2}|{UTF8_3}|{UTF8_4}
 										}
 
 <uni,unineg>\{I(n|s)[[:alnum:]_-]+\}	{
-											HashTable *pDati = NULL;
 											char myBlock[256];
 											
 											int copyLen = yyleng - 2;
@@ -587,7 +587,7 @@ UTF8_CH {UTF8_2}|{UTF8_3}|{UTF8_4}
 											strcpy(yylval->strValue, myBlock);											
 											yyextra->bFirstClass = 0;
 											
-											if ( htFind(yyextra->pHT_UnicodeBlocks, myBlock, &pDati) != -1 )
+											if ( findUnicodeBlock(myBlock) != NULL )
 											{
 												if ( YYSTATE == uni )
 												{
@@ -600,7 +600,7 @@ UTF8_CH {UTF8_2}|{UTF8_3}|{UTF8_4}
 													return T_UNICODE_BLOCK_NEG;
 												}
 											}
-											else if ( htFind(yyextra->pHT_UnicodeScripts, myBlock, &pDati) != -1 )
+											else if ( isUnicodeScript(myBlock) )
 											{
 												/* script come Inherited, non un blocco */
 												int token = (YYSTATE == uni) ? T_UNICODE_SCRIPT : T_UNICODE_SCRIPT_NEG;
@@ -615,7 +615,6 @@ UTF8_CH {UTF8_2}|{UTF8_3}|{UTF8_4}
 										}
 
 <uni,unineg>\{[A-Z][[:alpha:]_]+\}		{
-											HashTable *pDati = NULL;
 											char myScript[256];
 											
 											int copyLen = yyleng - 2;
@@ -628,7 +627,7 @@ UTF8_CH {UTF8_2}|{UTF8_3}|{UTF8_4}
 											strcpy(yylval->strValue, myScript);
 											yyextra->bFirstClass = 0;
 											
-											if ( htFind(yyextra->pHT_UnicodeScripts, myScript, &pDati) != -1 )
+											if ( isUnicodeScript(myScript) )
 											{
 												if ( YYSTATE == uni )
 												{

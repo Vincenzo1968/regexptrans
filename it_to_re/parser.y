@@ -304,7 +304,27 @@ basic_re:		elementary_re {$$ = $1;}
 				;
 				
 cond_head:
-				T_KW_GRUPPO T_INTEGER
+				T_KW_GRUPPO T_KW_RELATIVO T_REL_INTEGER
+				{
+					Valore val;
+					if ( $3 == 0 || ($3 < 0 && -$3 > *countGroups) )
+					{
+						char szError[1024];
+						snprintf(szError, sizeof(szError), "condizione: riferimento relativo %d non valido. I gruppi precedenti sono %d.\n", $3, *countGroups);
+						yyerror(&@3, scanner, pTree, szInput, countGroups, szError);
+						YYABORT;
+					}
+					if ( $3 > 0 )
+					{
+						int target = ($3 > INT_MAX - *countGroups) ? INT_MAX : *countGroups + $3;
+						frAddGroup(&yyget_extra(scanner)->fwdRefs, target, @3.first_line, @3.first_column, @3.last_column);
+					}
+					if ( !push_flags(yyget_extra(scanner)) )
+					{ yyerror(&@3, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); YYABORT; }
+					val.iVal = $3;
+					$$ = con(AST_COND_GROUP_REL, val);
+				}
+				| T_KW_GRUPPO T_INTEGER
 				{
 					Valore val;
 					if ( $2 <= 0 )
@@ -390,6 +410,14 @@ conditional:
 				| T_KW_SE T_KW_CONDIZIONE T_LPAREN cond_head T_RPAREN T_KW_ALLORA T_LPAREN re T_RPAREN T_KW_ALTRIMENTI T_LPAREN re T_RPAREN
 				{
 					pop_flags(yyget_extra(scanner));
+					if ( $4->type == typeCon && $4->type1 == AST_COND_DEFINE )
+					{
+						yyerror(&@10, scanner, pTree, szInput, countGroups, "condizione DEFINE non ammette un ramo 'altrimenti'.\n");
+						freeNode($4);
+						freeNode($8);
+						freeNode($12);
+						YYABORT;
+					}
 					$$ = opr(AST_CONDITIONAL, 3, $4, $8, $12);
 				}
 				;

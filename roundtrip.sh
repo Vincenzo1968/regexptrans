@@ -34,6 +34,7 @@ regexes=(
   '[\cA-\cZ]'
   '\((?:[^()]++|(?R))*\)'
   '(a)(?(1)yes|no)|foo(*SKIP)(*F)'
+  '[a-c-e]' '[a-c--e]' '[[:digit:]-a]' '(a)(?(-1)x|y)' '(?(+1)x|y)(a)'
   '(?<!foo)(?>\d+|bar)'
   '(?<n>a)(?&n)'
   '(a)(?-1)' '(?+1)(a)' 'a(?R)?b' '(a)(?1)+' '(a)?(?(1)b|c)+' '(?(R)a|b){2,3}?'
@@ -69,6 +70,9 @@ atteso() {
     '(?P=n)(?<n>a)')                 printf '%s' '\k<n>(?<n>a)' ;;
     '(*:x)')                         printf '%s' '(*MARK:x)' ;;
     '(*SKIP:)')                      printf '%s' '(*SKIP)' ;;
+    '[a-c-e]')                       printf '%s' '[a-c\-e]' ;;
+    '[a-c--e]')                      printf '%s' '[a-c\-\-e]' ;;
+    '[[:digit:]-a]')                 printf '%s' '[\d\-a]' ;;
     '(?<n>a)\g<n>')                  printf '%s' '(?<n>a)(?&n)' ;;
     "(?<n>a)\g'n'")                 printf '%s' '(?<n>a)(?&n)' ;;
     '(a)\g<1>')                      printf '%s' '(a)(?1)' ;;

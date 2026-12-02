@@ -333,7 +333,6 @@ static int parse_number(const char *s, int *pValue)
 		
 
 I(n|s)[[:alnum:]_-]+	{
-							HashTable *pDati = NULL;
 							char myBlock[256];
 							int copyLen = yyleng;
 							if ( copyLen >= (int)sizeof(myBlock) )
@@ -342,13 +341,13 @@ I(n|s)[[:alnum:]_-]+	{
 							myBlock[copyLen] = '\0';
 							yyextra->bFirstClass = 0;
 
-							if ( htFind(yyextra->pHT_UnicodeBlocks, myBlock, &pDati) != -1 )
+							if ( findUnicodeBlock(myBlock) != NULL )
 							{
 								yylval->strValue = (char*)malloc(strlen(myBlock) + 1);
 								strcpy(yylval->strValue, myBlock);
 								return T_UNICODE_BLOCK;
 							}
-							else if ( htFind(yyextra->pHT_UnicodeScripts, myBlock, &pDati) != -1 )
+							else if ( isUnicodeScript(myBlock) )
 							{
 								yylval->strValue = (char*)malloc(strlen(myBlock) + 1);
 								strcpy(yylval->strValue, myBlock);
@@ -358,7 +357,6 @@ I(n|s)[[:alnum:]_-]+	{
 								return T_KW_UNKNOWN;
 						}
 [A-Z][[:alpha:]_]+		{
-							HashTable *pDati = NULL;
 							char myScript[256];
 							int copyLen = yyleng;
 							if ( copyLen >= (int)sizeof(myScript) )
@@ -367,7 +365,7 @@ I(n|s)[[:alnum:]_-]+	{
 							myScript[copyLen] = '\0';
 							yyextra->bFirstClass = 0;
 
-							if ( htFind(yyextra->pHT_UnicodeScripts, myScript, &pDati) != -1 )
+							if ( isUnicodeScript(myScript) )
 							{
 								yylval->strValue = (char*)malloc(strlen(myScript) + 1);
 								strcpy(yylval->strValue, myScript);

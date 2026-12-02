@@ -55,6 +55,7 @@ typedef enum _enumTipo1
 	AST_NAMED_RECURSE,
 	AST_CONDITIONAL,
 	AST_COND_GROUP_NUM,
+	AST_COND_GROUP_REL,
 	AST_COND_GROUP_NAME,
 	AST_COND_RECURSE,
 	AST_COND_NAMED_RECURSE,
@@ -157,8 +158,6 @@ typedef struct _MyLexParam
 	int prevState;
 	HashTable **pHT_NamedGroups;
 	ForwardRefs fwdRefs;
-	HashTable **pHT_UnicodeScripts;
-	HashTable **pHT_UnicodeBlocks;
 	int dupNames;
 	int *flagsStack;
 	int flagsDepth;
@@ -168,7 +167,6 @@ typedef struct _MyLexParam
 typedef struct _TranslateParams
 {
 	int bInSet;
-	HashTable **pHT_UnicodeBlocks;
 } TranslateParams;
 
 
