@@ -69,6 +69,18 @@ static char *dup_slice(const char *s, int start, int len)
 }
 
 /* converte il numero (con eventuale segno); restituisce 0 se non sta in un int */
+static void set_lex_error(MyLexParam *p, YYLTYPE *loc, const char *msg)
+{
+	if ( p && p->pError && !p->pError->hasError )
+	{
+		p->pError->hasError = 1;
+		p->pError->line = loc ? loc->first_line : 1;
+		p->pError->firstColumn = loc ? loc->first_column : 0;
+		p->pError->lastColumn = loc ? loc->last_column : 0;
+		snprintf(p->pError->message, sizeof(p->pError->message), "%s", msg);
+	}
+}
+
 static int parse_number(const char *s, int *pValue)
 {
 	long n;
@@ -76,10 +88,7 @@ static int parse_number(const char *s, int *pValue)
 	errno = 0;
 	n = strtol(s, NULL, 10);
 	if ( errno == ERANGE || n > INT_MAX || n < -INT_MAX )
-	{
-		fprintf(stderr, "Errore: numero troppo grande.\n");
 		return 0;
-	}
 	*pValue = (int)n;
 	return 1;
 }
@@ -123,8 +132,10 @@ static void apply_x_flag(int *pXMode, const char *s)
 
 #define RETURN_NUMBER(text, token) \
 	do { \
-		if ( !parse_number((text), &(yylval->iValue)) ) \
+		if ( !parse_number((text), &(yylval->iValue)) ) { \
+			set_lex_error(yyextra, yyget_lloc(yyscanner), "Errore: numero troppo grande.\n"); \
 			return T_NUMBER_TOO_BIG; \
+		} \
 		return (token); \
 	} while ( 0 )
 %}
@@ -228,7 +239,7 @@ UTF8_CH {UTF8_2}|{UTF8_3}|{UTF8_4}
 
 "(?#"[^)]*")"		{/* commento: ignorato */}
 "(?#"[^)]*			{
-						fprintf(stderr, "Errore: commento \"(?#\" non chiuso.\n");
+						set_lex_error(yyextra, yyget_lloc(yyscanner), "Errore: commento \"(?#\" non chiuso.\n");
 						return T_COMMENT_UNTERMINATED;
 					}
 

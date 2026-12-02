@@ -26,6 +26,8 @@
 
 #define UNUSED(x) (void)(x)
 
+#include <stdint.h>
+#include <stddef.h>
 #include "unicode_tables.h"
 #include "fwdrefs.h"
 #include "arena.h"
@@ -147,6 +149,12 @@ typedef struct nodeTypeTag
     nodeEnum type;              /* type of node */
 	/*enumTipo1 type1; */
 	int type1;
+	int groupId;
+	uint32_t codepoint;
+	int hasCodepoint;
+	int firstLine;
+	int firstCol;
+	int lastCol;
 
     /* union must be last entry in nodeType */
     /* because operNodeType may dynamically increase */
@@ -163,7 +171,25 @@ typedef struct _GroupFrame
 	int isBranchReset;
 	int branchBase;
 	int branchMax;
+	int groupId;
 } GroupFrame;
+
+typedef struct _NamedGroupEntry
+{
+	const char *name;
+	int *ids;
+	int count;
+	int cap;
+} NamedGroupEntry;
+
+typedef struct _RegexError
+{
+	int hasError;
+	int line;
+	int firstColumn;
+	int lastColumn;
+	char message[1024];
+} RegexError;
 
 typedef struct _MyLexParam
 {
@@ -182,6 +208,10 @@ typedef struct _MyLexParam
 	int xDepth;
 	int xCap;
 	int uniNeg;
+	NamedGroupEntry *namedList;
+	int namedCount;
+	int namedCap;
+	RegexError *pError;
 	AstArena arena;
 } MyLexParam;
 

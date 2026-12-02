@@ -40,7 +40,7 @@
 int yylex(YYSTYPE * yylval_param, YYLTYPE * yylloc_param, yyscan_t yyscanner);
 void yyerror(YYLTYPE *locp, void *scanner, nodeType **pTree, char const *szInput, int *countGroups, char const *msg);
 
-static int push_frame(MyLexParam *p, int isBranchReset, int curGroups)
+static int push_frame_id(MyLexParam *p, int isBranchReset, int curGroups, int groupId)
 {
 	if ( p->flagsDepth >= p->flagsCap )
 	{
@@ -58,7 +58,77 @@ static int push_frame(MyLexParam *p, int isBranchReset, int curGroups)
 	p->flagsStack[p->flagsDepth].isBranchReset = isBranchReset;
 	p->flagsStack[p->flagsDepth].branchBase = curGroups;
 	p->flagsStack[p->flagsDepth].branchMax = curGroups;
+	p->flagsStack[p->flagsDepth].groupId = groupId;
 	p->flagsDepth++;
+	return 1;
+}
+
+static int push_frame(MyLexParam *p, int isBranchReset, int curGroups)
+{
+	return push_frame_id(p, isBranchReset, curGroups, 0);
+}
+
+static int top_frame_group_id(const MyLexParam *p)
+{
+	if ( p->flagsDepth > 0 )
+		return p->flagsStack[p->flagsDepth - 1].groupId;
+	return 0;
+}
+
+static int add_named_group_id(MyLexParam *pParam, const char *arenaName, int groupNum)
+{
+	int i;
+	NamedGroupEntry *e = NULL;
+
+	for ( i = 0; i < pParam->namedCount; i++ )
+	{
+		if ( strcmp(pParam->namedList[i].name, arenaName) == 0 )
+		{
+			e = &pParam->namedList[i];
+			break;
+		}
+	}
+
+	if ( !e )
+	{
+		if ( pParam->namedCount >= pParam->namedCap )
+		{
+			int newCap = (pParam->namedCap == 0) ? 16 : pParam->namedCap * 2;
+			NamedGroupEntry *tmp;
+			if ( newCap < pParam->namedCap )
+				return 0;
+			tmp = (NamedGroupEntry *)realloc(pParam->namedList, (size_t)newCap * sizeof(NamedGroupEntry));
+			if ( !tmp )
+				return 0;
+			pParam->namedList = tmp;
+			pParam->namedCap = newCap;
+		}
+		e = &pParam->namedList[pParam->namedCount++];
+		e->name = arenaName;
+		e->ids = NULL;
+		e->count = 0;
+		e->cap = 0;
+	}
+
+	for ( i = 0; i < e->count; i++ )
+	{
+		if ( e->ids[i] == groupNum )
+			return 1;
+	}
+
+	if ( e->count >= e->cap )
+	{
+		int newCap = (e->cap == 0) ? 4 : e->cap * 2;
+		int *tmp;
+		if ( newCap < e->cap )
+			return 0;
+		tmp = (int *)realloc(e->ids, (size_t)newCap * sizeof(int));
+		if ( !tmp )
+			return 0;
+		e->ids = tmp;
+		e->cap = newCap;
+	}
+	e->ids[e->count++] = groupNum;
 	return 1;
 }
 
@@ -148,7 +218,7 @@ static int register_named_group(MyLexParam *pParam, char *name, int groupNum,
 	}
 
 	pParam->groupNames[groupNum] = arenaStrdup(&pParam->arena, name);
-	if ( !pParam->groupNames[groupNum] )
+	if ( !pParam->groupNames[groupNum] || !add_named_group_id(pParam, pParam->groupNames[groupNum], groupNum) )
 	{
 		snprintf(errBuf, errSize, "memoria insufficiente.\n");
 		return 0;
@@ -184,59 +254,12 @@ static int parse_cond_r_group(const char *s)
 	return (int)n;
 }
 
-static uint32_t utf8_to_cp(const char *s)
-{
-	const unsigned char *u = (const unsigned char *)s;
-	if (u[0] < 0x80) return u[0];
-	if ((u[0] & 0xE0) == 0xC0) return ((u[0] & 0x1F) << 6) | (u[1] & 0x3F);
-	if ((u[0] & 0xF0) == 0xE0) return ((u[0] & 0x0F) << 12) | ((u[1] & 0x3F) << 6) | (u[2] & 0x3F);
-	if ((u[0] & 0xF8) == 0xF0) return ((u[0] & 0x07) << 18) | ((u[1] & 0x3F) << 12) | ((u[2] & 0x3F) << 6) | (u[3] & 0x3F);
-	return u[0];
-}
-
 static int node_codepoint(const nodeType *n, uint32_t *cp)
 {
-	if ( !n || n->type != typeCon )
+	if ( !n || !n->hasCodepoint )
 		return 0;
-	switch ( n->type1 )
-	{
-		case AST_CHAR:
-			*cp = utf8_to_cp(n->u.con.value.utf8Val);
-			return 1;
-		case AST_NUL:
-			*cp = 0;
-			return 1;
-		case AST_OCTAL:
-		case AST_OCTAL_BRACE:
-			*cp = (uint32_t)strtoul(n->u.con.value.strVal, NULL, 8);
-			return 1;
-		case AST_HEX:
-		case AST_UNICODE:
-			*cp = (uint32_t)strtoul(n->u.con.value.strVal, NULL, 16);
-			return 1;
-		case AST_CONTROL_CHAR:
-			*cp = ((unsigned char)n->u.con.value.cVal) ^ 0x40;
-			return 1;
-		case AST_SPECIALCHAR:
-			switch ( n->u.con.value.cVal )
-			{
-				case 'a': *cp = '\a'; return 1;
-				case 'b': *cp = '\b'; return 1;
-				case 't': *cp = '\t'; return 1;
-				case 'n': *cp = '\n'; return 1;
-				case 'v': *cp = '\v'; return 1;
-				case 'f': *cp = '\f'; return 1;
-				case 'r': *cp = '\r'; return 1;
-				case 'e': *cp = 0x1B; return 1;
-				case '<': case '>': case 'B':
-					*cp = (unsigned char)n->u.con.value.cVal;
-					return 1;
-				default:
-					return 0;
-			}
-		default:
-			return 0;
-	}
+	*cp = n->codepoint;
+	return 1;
 }
 
 /*
@@ -683,11 +706,13 @@ elementary_re:
 						frAddGroup(&yyget_extra(scanner)->fwdRefs, $1, @1.first_line, @1.first_column, @1.last_column);
 					val.iVal = $1;
 					$$ = con(&yyget_extra(scanner)->arena, AST_RECURSE, val);
+					if ( $$ ) $$->groupId = $1;
 				}
 				| conditional {$$ = $1;}
 				| T_REL_RECURSE
 				{
 					Valore val;
+					int target;
 					if ( $1 < 0 )
 					{
 						if ( -$1 > *countGroups )
@@ -697,14 +722,16 @@ elementary_re:
 							yyerror(&@1, scanner, pTree, szInput, countGroups, szError);
 							YYABORT;
 						}
+						target = *countGroups + $1 + 1;
 					}
 					else
 					{
-						int target = ($1 > INT_MAX - *countGroups) ? INT_MAX : *countGroups + $1;
+						target = ($1 > INT_MAX - *countGroups) ? INT_MAX : *countGroups + $1;
 						frAddGroup(&yyget_extra(scanner)->fwdRefs, target, @1.first_line, @1.first_column, @1.last_column);
 					}
 					val.iVal = $1;
 					$$ = con(&yyget_extra(scanner)->arena, AST_REL_RECURSE, val);
+					if ( $$ ) $$->groupId = target;
 				}
 				| T_NEWLINE_SEQ
 				{
@@ -736,13 +763,15 @@ group:
 				T_LPAREN
 				{
 					(*countGroups)++;
-					if ( !push_frame(yyget_extra(scanner), 0, 0) )
+					if ( !push_frame_id(yyget_extra(scanner), 0, 0, *countGroups) )
 					{ yyerror(&@1, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); YYABORT; }
 				}
 				re T_RPAREN
 				{
+					int gid = top_frame_group_id(yyget_extra(scanner));
 					pop_frame(yyget_extra(scanner), countGroups);
 					$$ = opr(&yyget_extra(scanner)->arena, AST_GROUP, 1, $3);
+					if ( $$ ) $$->groupId = gid;
 				}
 				| T_OPEN_NONCAP_GROUP
 				{
@@ -764,15 +793,17 @@ group:
 						yyerror(&@1, scanner, pTree, szInput, countGroups, szError);
 						YYABORT;
 					}
-					if ( !push_frame(pParam, 0, 0) )
+					if ( !push_frame_id(pParam, 0, 0, *countGroups) )
 					{ yyerror(&@1, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); YYABORT; }
 				}
 				re T_RPAREN
 				{
 					nodeType *pName;
+					int gid = top_frame_group_id(yyget_extra(scanner));
 					pop_frame(yyget_extra(scanner), countGroups);
 					pName = conStr(&yyget_extra(scanner)->arena, AST_GROUP_NAME, $1);
 					$$ = opr(&yyget_extra(scanner)->arena, AST_NAMED_GROUP, 2, pName, $3);
+					if ( $$ ) $$->groupId = gid;
 				}
 				| T_OPEN_FLAGS_GROUP
 				{
@@ -919,6 +950,7 @@ backref:
 					if ($1 > *countGroups )
 						frAddGroup(&yyget_extra(scanner)->fwdRefs, $1, @1.first_line, @1.first_column, @1.last_column);
 					$$ = con(&yyget_extra(scanner)->arena, AST_BACKREF, val);
+					if ( $$ ) $$->groupId = $1;
 				}
 				| T_G_BACKREF
 				{
@@ -927,6 +959,7 @@ backref:
 					if ($1 > *countGroups )
 						frAddGroup(&yyget_extra(scanner)->fwdRefs, $1, @1.first_line, @1.first_column, @1.last_column);
 					$$ = con(&yyget_extra(scanner)->arena, AST_BACKREF, val);
+					if ( $$ ) $$->groupId = $1;
 				}
 				| T_REL_BACKREF
 				{
@@ -954,6 +987,7 @@ backref:
 					}
 					pOffset = con(&yyget_extra(scanner)->arena, AST_INTEGER, offset);
 					$$ = opr(&yyget_extra(scanner)->arena, AST_REL_BACKREF, 2, pOffset, con(&yyget_extra(scanner)->arena, AST_INTEGER, target));
+					if ( $$ ) $$->groupId = target.iVal;
 				}
 				| T_NAMED_BACKREF
 				{
@@ -1114,10 +1148,12 @@ cond_head:
 					{ yyerror(&@1, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); YYABORT; }
 					val.iVal = $1;
 					$$ = con(&yyget_extra(scanner)->arena, AST_COND_GROUP_NUM, val);
+					if ( $$ ) $$->groupId = $1;
 				}
 				| T_OPEN_COND_REL
 				{
 					Valore val;
+					int target;
 					if ( $1 < 0 )
 					{
 						if ( -$1 > *countGroups )
@@ -1127,16 +1163,18 @@ cond_head:
 							yyerror(&@1, scanner, pTree, szInput, countGroups, szError);
 							YYABORT;
 						}
+						target = *countGroups + $1 + 1;
 					}
 					else
 					{
-						int target = ($1 > INT_MAX - *countGroups) ? INT_MAX : *countGroups + $1;
+						target = ($1 > INT_MAX - *countGroups) ? INT_MAX : *countGroups + $1;
 						frAddGroup(&yyget_extra(scanner)->fwdRefs, target, @1.first_line, @1.first_column, @1.last_column);
 					}
 					if ( !push_frame(yyget_extra(scanner), 0, 0) )
 					{ yyerror(&@1, scanner, pTree, szInput, countGroups, "memoria insufficiente.\n"); YYABORT; }
 					val.iVal = $1;
 					$$ = con(&yyget_extra(scanner)->arena, AST_COND_GROUP_REL, val);
+					if ( $$ ) $$->groupId = target;
 				}
 				| T_OPEN_COND_NAME
 				{
@@ -1340,17 +1378,21 @@ range:
 
 void yyerror(YYLTYPE *locp, void *scanner, nodeType **pTree, char const *szInput, int *countGroups, char const *msg)
 {
-	int i;
-	
-	UNUSED(scanner);
+	MyLexParam *pParam;
+
 	UNUSED(pTree);
+	UNUSED(szInput);
 	UNUSED(countGroups);
-	
-    fprintf(stderr, "Errore colonne %d:%d -> %s\n", locp->first_column, locp->last_column, msg);
-    fprintf(stderr, "%s\n", szInput);
-    for(i = 0; i < locp->first_column; i++)
-		fprintf(stderr, " ");
-	for(i = 0; i <= (locp->last_column - locp->first_column); i++)
-		fprintf(stderr, "^");
-	fprintf(stderr, "\n");
+
+	if ( !scanner )
+		return;
+	pParam = yyget_extra(scanner);
+	if ( pParam && pParam->pError && !pParam->pError->hasError )
+	{
+		pParam->pError->hasError = 1;
+		pParam->pError->line = locp ? locp->first_line : 1;
+		pParam->pError->firstColumn = locp ? locp->first_column : 0;
+		pParam->pError->lastColumn = locp ? locp->last_column : 0;
+		snprintf(pParam->pError->message, sizeof(pParam->pError->message), "%s", msg ? msg : "errore di sintassi.");
+	}
 }

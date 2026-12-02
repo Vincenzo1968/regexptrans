@@ -24,10 +24,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "symtab.h"
-#include "ast.h"
-#include "parser.h"
-#include "lexer.h"
+#include "regex_parser.h"
 
 void printUnicodeProperties(int prop, int pos)
 {
@@ -880,181 +877,70 @@ static void print_header_comment(const char *pat)
 	fprintf(stdout, "' si legge:\n\n");
 }
 
+static void print_cli_error(const char *szInput, const RegexError *err)
+{
+	int i;
+	size_t mlen = strlen(err->message);
+	const char *nl = (mlen > 0 && err->message[mlen - 1] == '\n') ? "" : "\n";
+
+	fprintf(stderr, "Errore colonne %d:%d -> %s%s",
+	        err->firstColumn, err->lastColumn, err->message, nl);
+	fprintf(stderr, "%s\n", szInput);
+	for ( i = 0; i < err->firstColumn; i++ )
+		fprintf(stderr, " ");
+	for ( i = 0; i <= (err->lastColumn - err->firstColumn); i++ )
+		fprintf(stderr, "^");
+	fprintf(stderr, "\n");
+}
+
 int main ( int argc, char * argv[] )
 {
-	yyscan_t scanner = NULL;
-	nodeType *pTree = NULL;
-	MyLexParam lexParam;
+	RegexAstResult res;
+	RegexError err;
 	TranslateParams tParams;
 	int bBegin = 0, bEnd = 0;
-	char *strNew = NULL;
-	int countGroups = 0;
-	
-	
-	int ret;
-	int i;
-	
-	int exitCode = EXIT_SUCCESS;
-	
-	lexParam.pHT_NamedGroups = NULL;
-	frInit(&lexParam.fwdRefs);
-	lexParam.dupNames = 0;
-	lexParam.flagsStack = NULL;
-	lexParam.flagsDepth = 0;
-	lexParam.flagsCap = 0;
-	lexParam.groupNames = NULL;
-	lexParam.groupNamesCap = 0;
-	lexParam.xMode = 0;
-	lexParam.xStack = NULL;
-	lexParam.xDepth = 0;
-	lexParam.xCap = 0;
-	lexParam.uniNeg = 0;
-	arenaInit(&lexParam.arena, 4096);
-	
+
 	if ( argc != 2 )
 	{
 		fprintf(stderr, "Uso: %s regexp\n", argv[0]);
 		return EXIT_FAILURE;
 	}
-	
-	strNew = prescan(argv[1], argv[0]);
-	if ( strNew == NULL )
+
+	if ( argv[1][0] == '\0' )
+	{
+		fprintf(stderr, "Uso: %s regexp\nCon regexp stringa non vuota.\n", argv[0]);
 		return EXIT_FAILURE;
+	}
 
 	if ( strcmp(argv[1], "^$") == 0 )
 	{
 		print_header_comment(argv[1]);
 		fprintf(stdout, "linea /*(o stringa)*/ vuota\n\n");
-		free(strNew);
-		return 0;
+		return EXIT_SUCCESS;
 	}
-	
 
-	lexParam.pHT_NamedGroups = (HashTable**)malloc(sizeof(HashTable*) * HT_SIZE);
-	if ( !lexParam.pHT_NamedGroups )
+	if ( !regex_parse(argv[1], strlen(argv[1]), &res, &err) )
 	{
-		fprintf(stderr, "Impossibile creare l'hashtable per i gruppi con nome.\n");
-		exitCode = EXIT_FAILURE;
-		goto uscita;
-	}
-	for (i = 0; i < HT_SIZE; i++)
-		lexParam.pHT_NamedGroups[i] = NULL;
-						
-
-	lexParam.bFirstClass = 1;
-			
-	yylex_init_extra(&lexParam, &scanner);
-	
-	yy_scan_string(strNew, scanner);
-	
-	yyset_lineno(1, scanner);
-	yyset_column(0, scanner);
-	
-	initTranslateParams(&tParams);
-						
-	ret = yyparse(scanner, &pTree, argv[1], &countGroups);
-	if ( ret != 0 )
-	{
-		exitCode = EXIT_FAILURE;
-		goto uscita;
-	}
-		
-	if ( ret != 0 )
-		goto uscita;
-		
-	if ( pTree == NULL )
-	{
-		goto uscita;
+		print_cli_error(argv[1], &err);
+		return EXIT_FAILURE;
 	}
 
 	print_header_comment(argv[1]);
-	
-	pTree = extractAnchor(pTree, AST_ANCHOR_BEGIN, 0, &bBegin);
-	pTree = extractAnchor(pTree, AST_ANCHOR_END, 1, &bEnd);
-	
+
+	res.root = extractAnchor(res.root, AST_ANCHOR_BEGIN, 0, &bBegin);
+	res.root = extractAnchor(res.root, AST_ANCHOR_END, 1, &bEnd);
+
 	if ( bBegin && bEnd )
 		fprintf(stdout, "all'inizio e alla fine della linea /*(o stringa)*/ :\n");
 	else if ( bBegin )
 		fprintf(stdout, "all'inizio della linea /*(o stringa) */ :\n");
 	else if ( bEnd )
 		fprintf(stdout, "alla fine della linea /*(o stringa) */ :\n");
-		
-	translate(pTree, &tParams);
-	
+
+	initTranslateParams(&tParams);
+	translate(res.root, &tParams);
 	fprintf(stdout, "\n");
-	
-uscita:
 
-
-	frFree(&lexParam.fwdRefs);
-
-	if ( lexParam.pHT_NamedGroups )
-		htFree(lexParam.pHT_NamedGroups);
-
-	free(lexParam.flagsStack);
-	free(lexParam.groupNames);
-	free(lexParam.xStack);
-		
-	if ( scanner )
-		yylex_destroy(scanner);
-		
-	arenaFree(&lexParam.arena);
-	
-	free(strNew);
-	
-	return exitCode;
+	regex_ast_free(&res);
+	return EXIT_SUCCESS;
 }
-
-
-/*
-int main ( int argc, char * argv[] )
-{
-	FILE *in = NULL;
-	yyscan_t scanner;
-	nodeType *pTree = NULL;
-	MyLexParam lexParam;
-	
-	int ret;
-	
-	if ( argc != 2 )
-	{
-		fprintf(stderr, "Uso: %s regexp\n", argv[0]);
-		return EXIT_FAILURE;
-	}
-	
-	in = fopen(argv[1], "r");
-	if ( in == NULL )
-	{
-		printf("Errore nell'apertura del file '%s'\n", argv[1]);
-		return EXIT_FAILURE;
-	}
-	
-	lexParam.bFirstClass = 1;
-	
-	yylex_init_extra(&lexParam, &scanner);
-	yyset_in(in, scanner);
-			
-	ret = yyparse(scanner, &pTree);
-		
-	if ( ret != 0 )
-		goto uscita;
-		
-	if ( pTree == NULL )
-	{
-		goto uscita;
-	}
-		
-	translate(pTree);
-	
-	fprintf(stdout, "\n");
-	
-uscita:
-	yylex_destroy(scanner);
-	
-	fclose(in);
-	
-	freeNode(pTree);
-	
-	return 0;
-}
-*/
