@@ -28,6 +28,7 @@
 %{
 #include <stdio.h>
 #include <stdlib.h>
+#include <limits.h>
 #include <stdarg.h>
 #include "ast.h"
 #include "parser.h"
@@ -71,15 +72,32 @@ static int is_valid_flags(const char *s)
 	return (before_dash + after_dash) > 0;
 }
 
-static int is_valid_backtrack_verb(const char *s)
+/*
+ * Compone il verbo di backtracking nella forma "VERBO" o "VERBO:nome" (name puo'
+ * essere NULL). Restituisce la stringa (da liberare) oppure NULL se non e' valido.
+ */
+static char *build_backtrack_verb(const char *verb, const char *name)
 {
-    return strcmp(s, "ACCEPT") == 0 ||
-           strcmp(s, "FAIL") == 0 ||
-           strcmp(s, "F") == 0 ||
-           strcmp(s, "COMMIT") == 0 ||
-           strcmp(s, "PRUNE") == 0 ||
-           strcmp(s, "SKIP") == 0 ||
-           strcmp(s, "THEN") == 0;
+	static const char *verbs[] = { "ACCEPT", "FAIL", "F", "COMMIT", "PRUNE", "SKIP", "THEN", "MARK" };
+	int bFound = 0;
+	char *result;
+	size_t i;
+
+	for ( i = 0; i < sizeof(verbs) / sizeof(verbs[0]); i++ )
+	{
+		if ( strcmp(verb, verbs[i]) == 0 )
+			bFound = 1;
+	}
+
+	/* MARK richiede un nome; un nome non puo' essere vuoto ne' contenere ")" */
+	if ( !bFound || (!name && strcmp(verb, "MARK") == 0) ||
+		 (name && (!name[0] || strchr(name, ')') || strlen(name) > 255)) )
+		return NULL;
+
+	result = (char*)malloc(strlen(verb) + (name ? strlen(name) : 0) + 2);
+	if ( result )
+		sprintf(result, "%s%s%s", verb, name ? ":" : "", name ? name : "");
+	return result;
 }
 %}
 
@@ -113,7 +131,7 @@ static int is_valid_backtrack_verb(const char *s)
 %token T_KW_PER T_KW_SURROGATI T_KW_CODIFICA T_KW_UTF16 T_KW_CUI T_KW_E_VERBO T_KW_STATO T_KW_ASSEGNATO T_KW_NESSUN T_KW_BLOCCO T_KW_ALLA T_KW_APPARTENGA
 %token T_KW_VUOTA T_KW_VUOTO T_KW_DELLA T_KW_FINE T_KW_RIFERIMENTO T_KW_OPZIONI
 %token T_KW_ASSOLUTO T_KW_ASSOLUTA T_KW_CATTURANTE T_KW_STRINGA
-%token T_KW_ALLORA T_KW_ALTRIMENTI T_KW_ATOMICO T_KW_BACKTRACKING T_KW_CHIAMATA T_KW_CONDIZIONE T_KW_DEFINE T_KW_ESPRESSIONE T_KW_INTERA T_KW_RELATIVO T_KW_RICORSIONE T_KW_SULL
+%token T_KW_ALLORA T_KW_ALTRIMENTI T_KW_ATOMICO T_KW_BACKTRACKING T_KW_CHIAMATA T_KW_CONDIZIONE T_KW_DEFINE T_KW_ESPRESSIONE T_KW_INTERA T_KW_RELATIVO T_KW_RICORSIONE T_KW_SULL T_KW_NOME
 %token <iValue> T_REL_INTEGER
 
 %token T_LPAREN T_RPAREN T_BEGIN_NEG_SET T_BEGIN_POS_SET T_END_SET T_COMMA T_COLON T_DIV
@@ -143,7 +161,27 @@ static int is_valid_backtrack_verb(const char *s)
 
 %%
 
-goal:			re { *pTree = $1; $$ = NULL; }
+goal:			re
+				{
+					MyLexParam *pParam = yyget_extra(scanner);
+					RefLocation where;
+					char szError[1024];
+
+					/* ora che tutti i gruppi sono noti, si controllano i riferimenti in avanti */
+					if ( !frCheck(&pParam->fwdRefs, *countGroups, pParam->pHT_NamedGroups, &where, szError, sizeof(szError)) )
+					{
+						YYLTYPE location;
+						location.first_line = location.last_line = where.line;
+						location.first_column = where.firstColumn;
+						location.last_column = where.lastColumn;
+						yyerror(&location, scanner, pTree, szInput, countGroups, szError);
+						freeNode($1);
+						$$ = NULL;
+						YYABORT;
+					}
+					*pTree = $1;
+					$$ = NULL;
+				}
 				;
 
 re:
@@ -506,7 +544,8 @@ elementary_re:
 				| T_KW_CONTROLLO T_KW_BACKTRACKING group_name
 				{
 					Valore val;
-					if ( !is_valid_backtrack_verb($3) )
+					val.strVal = build_backtrack_verb($3, NULL);
+					if ( !val.strVal )
 					{
 						char szError[1024];
 						snprintf(szError, sizeof(szError), "verbo di controllo backtracking '%s' non valido.\n", $3);
@@ -515,7 +554,25 @@ elementary_re:
 						$$ = NULL;
 						YYABORT;
 					}
-					val.strVal = $3;
+					free($3);
+					$$ = con(AST_BACKTRACK_VERB, val);
+				}
+				| T_KW_CONTROLLO T_KW_BACKTRACKING group_name T_KW_CON T_KW_NOME group_name
+				{
+					Valore val;
+					val.strVal = build_backtrack_verb($3, $6);
+					if ( !val.strVal )
+					{
+						char szError[1024];
+						snprintf(szError, sizeof(szError), "verbo di controllo backtracking '%s' non valido.\n", $3);
+						yyerror(&@3, scanner, pTree, szInput, countGroups, szError);
+						free($3);
+						free($6);
+						$$ = NULL;
+						YYABORT;
+					}
+					free($3);
+					free($6);
 					$$ = con(AST_BACKTRACK_VERB, val);
 				}
 				;
@@ -1124,23 +1181,39 @@ backref:
 					Valore val;
 					val.iVal = $2;
 					if ($2 > *countGroups )
+						frAddGroup(&yyget_extra(scanner)->fwdRefs, $2, @2.first_line, @2.first_column, @2.last_column);
+					/* in avanti e da 10 in poi, "\10" sarebbe letto come ottale: serve "\g{10}" */
+					$$ = con(($2 >= 10 && $2 > *countGroups) ? AST_FWD_BACKREF : AST_BACKREF, val);
+				}
+				| T_KW_GRUPPO T_KW_RELATIVO T_REL_INTEGER
+				{
+					Valore val;
+					val.iVal = $3;
+					if ( $3 == 0 || ($3 < 0 && -$3 > *countGroups) )
 					{
 						char szError[1024];
-						snprintf(szError, sizeof(szError), "backreference: riferimento a gruppo %d non valido. Ci sono soltanto %d gruppi.\n", $2, *countGroups);
-						yyerror(&@2, scanner, pTree, szInput, countGroups, szError);
+						snprintf(szError, sizeof(szError), "backreference: riferimento relativo %d non valido. I gruppi precedenti sono %d.\n", $3, *countGroups);
+						yyerror(&@3, scanner, pTree, szInput, countGroups, szError);
+						$$ = NULL;
 						YYABORT;
 					}
-					$$ = con(AST_BACKREF, val);
+					if ( $3 > 0 )
+					{
+						int target = ($3 > INT_MAX - *countGroups) ? INT_MAX : *countGroups + $3;
+						frAddGroup(&yyget_extra(scanner)->fwdRefs, target, @3.first_line, @3.first_column, @3.last_column);
+					}
+					$$ = con(AST_REL_BACKREF, val);
 				}
 				| T_KW_RIFERIMENTO T_KW_A T_KW_GRUPPO group_name
 				{
 					Valore val;
 					HashTable *pDati = NULL;
 					HashTable **ht = yyget_extra(scanner)->pHT_NamedGroups;
-					if ( !ht || htFind(ht, $4, &pDati) == -1 )
+					if ( (!ht || htFind(ht, $4, &pDati) == -1) &&
+						 !frAddName(&yyget_extra(scanner)->fwdRefs, $4, @4.first_line, @4.first_column, @4.last_column) )
 					{
 						char szError[1024];
-						snprintf(szError, sizeof(szError), "backreference: riferimento a gruppo '%s' non valido.\n", $4);
+						snprintf(szError, sizeof(szError), "memoria insufficiente.\n");
 						yyerror(&@4, scanner, pTree, szInput, countGroups, szError);
 						free($4);
 						$$ = NULL;

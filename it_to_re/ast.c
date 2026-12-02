@@ -100,8 +100,6 @@ void initTranslateParams(TranslateParams *pParams)
 {
 	pParams->bInSet = 0;
 		
-	pParams->countGroups = 0;
-	
 	pParams->pendingBackref = 0;
 	pParams->pendingOctal = NULL;
 	

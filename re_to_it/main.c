@@ -276,7 +276,23 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 		}
 		else if ( pTree->type1 == AST_BACKTRACK_VERB )
 		{
-			fprintf(stdout, "controllo backtracking \"%s\"", pTree->u.con.value.strVal);
+			const char *s = pTree->u.con.value.strVal;
+			const char *colon = strchr(s, ':');
+
+			if ( !colon )
+				fprintf(stdout, "controllo backtracking \"%s\"", s);
+			else
+			{
+				fprintf(stdout, "controllo backtracking \"%.*s\" con nome \"", (int)(colon - s), s);
+				for ( s = colon + 1; *s; s++ )
+				{
+					/* virgolette e barra vanno protette all'interno della stringa */
+					if ( *s == '"' || *s == '\\' )
+						fputc('\\', stdout);
+					fputc(*s, stdout);
+				}
+				fputc('"', stdout);
+			}
 		}
 		else if ( pTree->type1 == AST_COND_GROUP_NUM )
 		{
@@ -580,6 +596,10 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 				fprintf(stdout, "\noppure\n");
 				translate(pTree->u.opr.op[1], pParams);
 				return;
+			case AST_REL_BACKREF:
+				fprintf(stdout, "gruppo relativo %+d /*(lo stesso testo catturato dal gruppo %d)*/",
+						pTree->u.opr.op[0]->u.con.value.iVal, pTree->u.opr.op[1]->u.con.value.iVal);
+				return;
 			case AST_CONCATENATION:
 				translate(pTree->u.opr.op[0], pParams);
 				if ( !(pTree->u.opr.op[1]->type == typeOpr &&
@@ -832,6 +852,7 @@ int main ( int argc, char * argv[] )
 	lexParam.pHT_UnicodeScripts = NULL;
 	lexParam.pHT_UnicodeBlocks = NULL;
 	lexParam.pHT_NamedGroups = NULL;
+	frInit(&lexParam.fwdRefs);
 	
 	if ( argc != 2 )
 	{
@@ -941,6 +962,8 @@ uscita:
 		
 	if ( lexParam.pHT_UnicodeBlocks )
 		htFree(lexParam.pHT_UnicodeBlocks);
+
+	frFree(&lexParam.fwdRefs);
 
 	if ( lexParam.pHT_NamedGroups )
 		htFree(lexParam.pHT_NamedGroups);

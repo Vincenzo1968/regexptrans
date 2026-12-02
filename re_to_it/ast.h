@@ -27,6 +27,7 @@
 #define UNUSED(x) (void)(x)
 
 #include "unicode_tables.h"
+#include "fwdrefs.h"
 
 typedef enum _enumTipo1
 {	
@@ -106,6 +107,7 @@ typedef enum _enumTipo1
     AST_ANY,
     AST_UNICODE_ANY,
     AST_BACKREF,
+    AST_REL_BACKREF,
     AST_ANCHOR_BEGIN,
     AST_ANCHOR_END
 } enumTipo1;
@@ -154,6 +156,7 @@ typedef struct _MyLexParam
 	int bFirstClass;
 	int prevState;
 	HashTable **pHT_NamedGroups;
+	ForwardRefs fwdRefs;
 	HashTable **pHT_UnicodeScripts;
 	HashTable **pHT_UnicodeBlocks;
 } MyLexParam;

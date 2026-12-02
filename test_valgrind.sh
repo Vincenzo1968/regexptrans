@@ -103,6 +103,9 @@ valid_regexes=(
   '(?<n>a)(?&n)'
   '(a)(?-1)' '(?+1)(a)' 'a(?R)?b' '(a)(?1)+' '(a)?(?(1)b|c)+' '(?(R)a|b){2,3}?'
   '\0\Q1\E' '\01\Q2\E' 'a\Eb' '[\Qa-z\E]' 'a\Kb|c' '^a\Kbc$' '\c"' '[\c"]' '\c\' '[\c\]'
+  '(a)\g1' '(a)\g-1' '(a)\g{-1}' '(a)(b)\g{-2}\g{-1}0' '(a\g{-1})' '\g{+1}(a)' '\g+2(a)(b)'
+  '\2(a)(b)' '(?:\2|(a))+(b)' '\g{10}(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)' '(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)\10' '\k<n>(?<n>a)' '(?P=n)(?<n>a)'
+  '(*MARK:x)a' '(*:x)' '(*SKIP:x)b' '(*PRUNE:p)(*THEN:t)(*COMMIT:c)' '(*ACCEPT:a)|(*FAIL:f)' '(*MARK:a b "c" \d è)' '(*SKIP:)'
   'à' 'à+' '[àè]' '[à-è]' 'perché' '€+' '[€£]' '😀+'
 )
 
@@ -160,6 +163,15 @@ run_vg "ittore commenti" 1 "$ITTORE" "$tmpdir/it_comments.txt"
 printf '99999999999 ripetizioni di "a"\n' > "$tmpdir/bad_num.txt"
 run_vg "ittore numero troppo grande" 0 "$ITTORE" "$tmpdir/bad_num.txt"
 
+printf 'gruppo 2\nseguito da (\n"a"\n)\n' > "$tmpdir/bad_fwd.txt"
+run_vg "ittore riferimento in avanti inesistente" 0 "$ITTORE" "$tmpdir/bad_fwd.txt"
+
+printf 'gruppo relativo -1\n' > "$tmpdir/bad_rel.txt"
+run_vg "ittore riferimento relativo inesistente" 0 "$ITTORE" "$tmpdir/bad_rel.txt"
+
+printf 'controllo backtracking "MARK"\n' > "$tmpdir/bad_mark.txt"
+run_vg "ittore MARK senza nome" 0 "$ITTORE" "$tmpdir/bad_mark.txt"
+
 echo
 echo "=== 3. STRESS TEST FILE > 4096 BYTE (readLine) ==="
 {
@@ -201,7 +213,9 @@ invalid_regexes=(
   '[\x7e-\x20]' '[\u005a-\u0041]' '[\015-\012]' '[\x41-0]'
   '\k<inesistente>' '(?P=inesistente)' '(?z)a'
   '(*INVALID)'
-  '\G' '\h' 'a\g1' '\c' '[\A]' 'a(?#x' '(?#' 'a{2147483648}' 'a{1,99999999999999999999}' '\99999999999' '(?99999999999)'
+  '\g0' '(a)\g{-2}' '\g{-1}(a)' '\g{+1}' '(a)\g+1' '\2(a)' '\10(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)' '\k<n>(?<m>a)' '(?<m>a)\k<m>\k<n>' '(a(?<n>b)\3)'
+  '(*MARK)' '(*MARK:)' '(*:)' '(*BOH:x)' '(*SKIP:x' '\3(a)(b)|['
+  '\G' '\h' '\c' '[\A]' 'a(?#x' '(?#' 'a{2147483648}' 'a{1,99999999999999999999}' '\99999999999' '(?99999999999)'
   '(a|[z-a])'
 )
 

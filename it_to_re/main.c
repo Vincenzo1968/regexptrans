@@ -414,13 +414,20 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 		}
 		else if ( pTree->type1 == AST_BACKREF )
 		{
-			if ( pTree->u.con.value.iVal > pParams->countGroups )
-			{
-				fprintf(stderr, "Errore backreference: riferimento a gruppo %d non valido. Ci sono soltanto %d gruppi.\n", pTree->u.con.value.iVal, pParams->countGroups);
-				return;
-			}
 			flush_pending(pParams, '\\');
 			pParams->pendingBackref = pTree->u.con.value.iVal;
+		}
+		else if ( pTree->type1 == AST_FWD_BACKREF )
+		{
+			char buf[32];
+			sprintf(buf, "\\g{%d}", pTree->u.con.value.iVal);
+			emit_str(pParams, buf);
+		}
+		else if ( pTree->type1 == AST_REL_BACKREF )
+		{
+			char buf[32];
+			sprintf(buf, "\\g{%+d}", pTree->u.con.value.iVal);
+			emit_str(pParams, buf);
 		}
 		else if ( pTree->type1 == AST_SPECIALCHAR )
 		{
@@ -543,13 +550,11 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 			}
 			return;
 		case AST_GROUP:
-			pParams->countGroups++;
 			emit_char(pParams, '(');
 			translate(pTree->u.opr.op[0], pParams);
 			emit_char(pParams, ')');
 			return;
 		case AST_NAMED_GROUP:
-				pParams->countGroups++;
 				emit_str(pParams, "(?<");
 				emit_str(pParams, pTree->u.opr.op[0]->u.con.value.strVal);
 				emit_char(pParams, '>');
@@ -821,7 +826,8 @@ int main ( int argc, char * argv[] )
 
 	lexParam.pHT_UnicodeScripts = NULL;
 	lexParam.pHT_UnicodeBlocks = NULL;
-	lexParam.pHT_NamedGroups = NULL;	
+	lexParam.pHT_NamedGroups = NULL;
+	frInit(&lexParam.fwdRefs);
 	
 	if ( argc != 2 )
 	{
@@ -924,6 +930,8 @@ uscita:
 	if ( NULL != lexParam.pHT_UnicodeBlocks )
 		htFree(lexParam.pHT_UnicodeBlocks);
 		
+	frFree(&lexParam.fwdRefs);
+
 	if ( lexParam.pHT_NamedGroups )
 		htFree(lexParam.pHT_NamedGroups);
 	

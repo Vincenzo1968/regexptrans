@@ -28,6 +28,7 @@
 %{
 #include <stdio.h>
 #include <stdlib.h>
+#include <limits.h>
 #include <stdint.h>
 #include <stdarg.h>
 #include "ast.h"
@@ -91,15 +92,40 @@ static int node_codepoint(const nodeType *n, uint32_t *cp)
 	}
 }
 
-static int is_valid_backtrack_verb(const char *s)
+/*
+ * Controlla un verbo di backtracking, nella forma "VERBO" o "VERBO:nome", e lo
+ * porta in forma normale: "(*:x)" diventa "MARK:x" e un nome vuoto si omette.
+ * Restituisce la stringa (da liberare) oppure NULL se il verbo non e' valido.
+ */
+static char *normalize_backtrack_verb(const char *s)
 {
-	return strcmp(s, "ACCEPT") == 0 ||
-	       strcmp(s, "FAIL") == 0 ||
-	       strcmp(s, "F") == 0 ||
-	       strcmp(s, "COMMIT") == 0 ||
-	       strcmp(s, "PRUNE") == 0 ||
-	       strcmp(s, "SKIP") == 0 ||
-	       strcmp(s, "THEN") == 0;
+	static const char *verbs[] = { "ACCEPT", "FAIL", "F", "COMMIT", "PRUNE", "SKIP", "THEN", "MARK" };
+	const char *colon = strchr(s, ':');
+	size_t verbLen = colon ? (size_t)(colon - s) : strlen(s);
+	const char *name = colon ? colon + 1 : "";
+	const char *verb = NULL;
+	char *result;
+	size_t i;
+
+	if ( verbLen == 0 && colon )
+		verb = "MARK";
+	else
+	{
+		for ( i = 0; i < sizeof(verbs) / sizeof(verbs[0]); i++ )
+		{
+			if ( strlen(verbs[i]) == verbLen && strncmp(s, verbs[i], verbLen) == 0 )
+				verb = verbs[i];
+		}
+	}
+
+	/* MARK richiede un nome; PCRE ammette nomi lunghi al massimo 255 byte */
+	if ( !verb || (strcmp(verb, "MARK") == 0 && !name[0]) || strlen(name) > 255 )
+		return NULL;
+
+	result = (char*)malloc(strlen(verb) + strlen(name) + 2);
+	if ( result )
+		sprintf(result, "%s%s%s", verb, name[0] ? ":" : "", name);
+	return result;
 }
 %}
 
@@ -136,6 +162,7 @@ static int is_valid_backtrack_verb(const char *s)
 %token <iValue> T_RECURSE T_REL_RECURSE T_OPEN_COND_NUM
 %token <strValue> T_NAMED_RECURSE T_OPEN_COND_NAME T_OPEN_COND_NAMED_RECURSE T_BACKTRACK_VERB
 %token <cValue> T_ESCAPE_UNKNOWN
+%token <iValue> T_G_BACKREF T_REL_BACKREF
 %token T_NUMBER_TOO_BIG T_COMMENT_UNTERMINATED
 
 %type <nPtr> conditional cond_head
@@ -153,7 +180,27 @@ static int is_valid_backtrack_verb(const char *s)
 
 %%
 
-goal:			re { *pTree = $1; $$ = NULL; }
+goal:			re
+				{
+					MyLexParam *pParam = yyget_extra(scanner);
+					RefLocation where;
+					char szError[1024];
+
+					/* ora che tutti i gruppi sono noti, si controllano i riferimenti in avanti */
+					if ( !frCheck(&pParam->fwdRefs, *countGroups, pParam->pHT_NamedGroups, &where, szError, sizeof(szError)) )
+					{
+						YYLTYPE location;
+						location.first_line = location.last_line = where.line;
+						location.first_column = where.firstColumn;
+						location.last_column = where.lastColumn;
+						yyerror(&location, scanner, pTree, szInput, countGroups, szError);
+						freeNode($1);
+						$$ = NULL;
+						YYABORT;
+					}
+					*pTree = $1;
+					$$ = NULL;
+				}
 				;
 
 re:
@@ -202,7 +249,8 @@ basic_re:
 				| T_BACKTRACK_VERB
 				{
 					Valore val;
-					if ( !is_valid_backtrack_verb($1) )
+					val.strVal = normalize_backtrack_verb($1);
+					if ( !val.strVal )
 					{
 						char szError[1024];
 						snprintf(szError, sizeof(szError), "verbo di controllo backtracking '(*%s)' non valido.\n", $1);
@@ -211,7 +259,7 @@ basic_re:
 						$$ = NULL;
 						YYABORT;
 					}
-					val.strVal = $1;
+					free($1);
 					$$ = con(AST_BACKTRACK_VERB, val);
 				}
 				;
@@ -620,25 +668,71 @@ backref:
 				T_BACKREF
 				{
 					Valore val;
+					int firstDigit = $1;
 					val.iVal = $1;
-					if ($1 > *countGroups )
+					while ( firstDigit >= 10 )
+						firstDigit /= 10;
+					/*
+					 * Da \10 in poi, se i gruppi precedenti non bastano, PCRE legge un
+					 * codice ottale (a meno che la prima cifra sia 8 o 9).
+					 */
+					if ( $1 >= 10 && $1 > *countGroups && firstDigit < 8 )
 					{
 						char szError[1024];
-						snprintf(szError, sizeof(szError), "backreference: riferimento a gruppo %d non valido. Ci sono soltanto %d gruppi.\n", $1, *countGroups);
+						snprintf(szError, sizeof(szError), "backreference: \\%d non e' un riferimento valido, perche' i gruppi precedenti sono soltanto %d e PCRE lo leggerebbe come codice ottale. Per un riferimento in avanti usa \\g{%d}.\n", $1, *countGroups, $1);
 						yyerror(&@1, scanner, pTree, szInput, countGroups, szError);
+						$$ = NULL;
 						YYABORT;
 					}
+					if ($1 > *countGroups )
+						frAddGroup(&yyget_extra(scanner)->fwdRefs, $1, @1.first_line, @1.first_column, @1.last_column);
 					$$ = con(AST_BACKREF, val);
+				}
+				| T_G_BACKREF
+				{
+					Valore val;
+					val.iVal = $1;
+					if ($1 > *countGroups )
+						frAddGroup(&yyget_extra(scanner)->fwdRefs, $1, @1.first_line, @1.first_column, @1.last_column);
+					$$ = con(AST_BACKREF, val);
+				}
+				| T_REL_BACKREF
+				{
+					Valore offset, target;
+					nodeType *pOffset;
+					offset.iVal = $1;
+					if ( $1 < 0 )
+					{
+						/* -1 e' l'ultimo gruppo aperto fin qui */
+						if ( -$1 > *countGroups )
+						{
+							char szError[1024];
+							snprintf(szError, sizeof(szError), "backreference: riferimento relativo %d non valido. I gruppi precedenti sono %d.\n", $1, *countGroups);
+							yyerror(&@1, scanner, pTree, szInput, countGroups, szError);
+							$$ = NULL;
+							YYABORT;
+						}
+						target.iVal = *countGroups + $1 + 1;
+					}
+					else
+					{
+						/* +1 e' il prossimo gruppo che verra' aperto */
+						target.iVal = ($1 > INT_MAX - *countGroups) ? INT_MAX : *countGroups + $1;
+						frAddGroup(&yyget_extra(scanner)->fwdRefs, target.iVal, @1.first_line, @1.first_column, @1.last_column);
+					}
+					pOffset = con(AST_INTEGER, offset);
+					$$ = opr(AST_REL_BACKREF, 2, pOffset, con(AST_INTEGER, target));
 				}
 				| T_NAMED_BACKREF
 				{
 					Valore val;
 					HashTable *pDati = NULL;
 					HashTable **ht = yyget_extra(scanner)->pHT_NamedGroups;
-					if ( !ht || htFind(ht, $1, &pDati) == -1 )
+					if ( (!ht || htFind(ht, $1, &pDati) == -1) &&
+						 !frAddName(&yyget_extra(scanner)->fwdRefs, $1, @1.first_line, @1.first_column, @1.last_column) )
 					{
 						char szError[1024];
-						snprintf(szError, sizeof(szError), "backreference: riferimento a gruppo '%s' non valido.\n", $1);
+						snprintf(szError, sizeof(szError), "memoria insufficiente.\n");
 						yyerror(&@1, scanner, pTree, szInput, countGroups, szError);
 						free($1);
 						$$ = NULL;

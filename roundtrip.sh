@@ -39,6 +39,9 @@ regexes=(
   '(a)(?-1)' '(?+1)(a)' 'a(?R)?b' '(a)(?1)+' '(a)?(?(1)b|c)+' '(?(R)a|b){2,3}?'
   '\0\Q1\E' '\01\Q2\E' 'a\Eb' '[\Qa-z\E]' 'a\Kb|c' '^a\Kbc$' '[a(?#c)b]' 'a(?#commento)b'
   '\c"' '[\c"]' '\c\' '[\c\]'
+  '(a)\g1' '(a)\g-1' '(a)\g{-1}' '(a)(b)\g{-2}\g{-1}0' '(a\g{-1})' '\g{+1}(a)' '\g+2(a)(b)'
+  '\2(a)(b)' '(?:\2|(a))+(b)' '\g{10}(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)' '(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)\10' '\k<n>(?<n>a)' '(?P=n)(?<n>a)'
+  '(*MARK:x)a' '(*:x)' '(*SKIP:x)b' '(*PRUNE:p)(*THEN:t)(*COMMIT:c)' '(*ACCEPT:a)|(*FAIL:f)' '(*MARK:a b "c" \d è)' '(*SKIP:)'
   'à' 'à+' '[àè]' '[à-è]' 'perché'
 )
 
@@ -57,6 +60,12 @@ atteso() {
     'a\Eb')                         printf '%s' 'ab' ;;
     '[\Qa-z\E]')                     printf '%s' '[a\-z]' ;;
     'a(?#commento)b')               printf '%s' 'ab' ;;
+    '(a)\g1')                        printf '%s' '(a)\1' ;;
+    '(a)\g-1')                       printf '%s' '(a)\g{-1}' ;;
+    '\g+2(a)(b)')                     printf '%s' '\g{+2}(a)(b)' ;;
+    '(?P=n)(?<n>a)')                 printf '%s' '\k<n>(?<n>a)' ;;
+    '(*:x)')                         printf '%s' '(*MARK:x)' ;;
+    '(*SKIP:)')                      printf '%s' '(*SKIP)' ;;
     *)                              printf '%s' "$1" ;;
   esac
 }

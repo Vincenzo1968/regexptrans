@@ -127,6 +127,7 @@ static int parse_number(const char *s, int *pValue)
 "espressione"			{return T_KW_ESPRESSIONE;}
 "intera"				{return T_KW_INTERA;}
 "relativo"				{return T_KW_RELATIVO;}
+"nome"					{return T_KW_NOME;}
 "ricorsione"			{return T_KW_RICORSIONE;}
 "sull"					{return T_KW_SULL;}
 "alfanumerico"			{return T_KW_ALFANUMERICO;}

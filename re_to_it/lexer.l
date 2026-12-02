@@ -146,7 +146,8 @@ UTF8_CH {UTF8_2}|{UTF8_3}|{UTF8_4}
 "(?(?!"				{return T_OPEN_COND_NEG_LA;}
 "(?(?<="			{return T_OPEN_COND_POS_LB;}
 "(?(?<!"			{return T_OPEN_COND_NEG_LB;}
-"(*"[A-Z]+")"		{
+"(*"[A-Z]+(":"[^)]*)?")"	|
+"(*:"[^)]*")"		{
 						yylval->strValue = dup_slice(yytext, 2, yyleng - 3);
 						return T_BACKTRACK_VERB;
 					}
@@ -707,7 +708,10 @@ UTF8_CH {UTF8_2}|{UTF8_3}|{UTF8_4}
 						return T_NUL;
 					}
 <INITIAL>\\[1-9][0-9]*	{RETURN_NUMBER(&yytext[1], T_BACKREF);}
-<INITIAL>\\g\{[1-9][0-9]*\}	{RETURN_NUMBER(&yytext[3], T_BACKREF);}
+<INITIAL>\\g\{[1-9][0-9]*\}	{RETURN_NUMBER(&yytext[3], T_G_BACKREF);}
+<INITIAL>\\g[1-9][0-9]*	{RETURN_NUMBER(&yytext[2], T_G_BACKREF);}
+<INITIAL>\\g[+-][1-9][0-9]*	{RETURN_NUMBER(&yytext[2], T_REL_BACKREF);}
+<INITIAL>\\g\{[+-][1-9][0-9]*\}	{RETURN_NUMBER(&yytext[3], T_REL_BACKREF);}
 <INITIAL>\\k<[A-Za-z_][A-Za-z0-9_]*>	{
 											yylval->strValue = dup_slice(yytext, 3, yyleng - 4);
 											return T_NAMED_BACKREF;
