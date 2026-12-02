@@ -99,6 +99,9 @@ typedef enum _enumTipo1
 	AST_KAPPA,
 	AST_NUL,
 	AST_OCTAL,
+	AST_OCTAL_BRACE,
+	AST_NEWLINE_SEQ,
+	AST_NON_NEWLINE,
 	AST_HEX,
 	AST_UNICODE,
 	AST_UNICODE_PROP,
@@ -178,6 +181,7 @@ typedef struct _MyLexParam
 	int *xStack;
 	int xDepth;
 	int xCap;
+	int uniNeg;
 	AstArena arena;
 } MyLexParam;
 

@@ -276,13 +276,13 @@ static char *build_backtrack_verb(const char *verb, const char *name)
 %token T_KW_PER T_KW_SURROGATI T_KW_CODIFICA T_KW_UTF16 T_KW_CUI T_KW_E_VERBO T_KW_STATO T_KW_ASSEGNATO T_KW_NESSUN T_KW_BLOCCO T_KW_ALLA T_KW_APPARTENGA
 %token T_KW_VUOTA T_KW_VUOTO T_KW_DELLA T_KW_FINE T_KW_RIFERIMENTO T_KW_OPZIONI
 %token T_KW_ASSOLUTO T_KW_ASSOLUTA T_KW_CATTURANTE T_KW_STRINGA
-%token T_KW_ALLORA T_KW_ALTRIMENTI T_KW_ATOMICO T_KW_NUMERAZIONE T_KW_CONDIVISA T_KW_BACKTRACKING T_KW_CHIAMATA T_KW_CONDIZIONE T_KW_DEFINE T_KW_ESPRESSIONE T_KW_INTERA T_KW_RELATIVO T_KW_RICORSIONE T_KW_SULL T_KW_NOME
+%token T_KW_ALLORA T_KW_ALTRIMENTI T_KW_ATOMICO T_KW_NUMERAZIONE T_KW_CONDIVISA T_KW_VERTICALI T_KW_ORIZZONTALE T_KW_ORIZZONTALI T_KW_SEQUENZA T_KW_BACKTRACKING T_KW_CHIAMATA T_KW_CONDIZIONE T_KW_DEFINE T_KW_ESPRESSIONE T_KW_INTERA T_KW_RELATIVO T_KW_RICORSIONE T_KW_SULL T_KW_NOME
 %token <iValue> T_REL_INTEGER
 
 %token T_LPAREN T_RPAREN T_BEGIN_NEG_SET T_BEGIN_POS_SET T_END_SET T_COMMA T_COLON T_DIV
 %token <utf8Value> T_CHAR
 %token <iValue> T_INTEGER
-%token <strValue> T_STRING T_OCTAL_STR T_HEX T_UNICODE_SCRIPT T_UNICODE_BLOCK
+%token <strValue> T_STRING T_OCTAL_STR T_OCTAL_BRACE_STR T_HEX T_UNICODE_SCRIPT T_UNICODE_BLOCK
 
 /*
 %token T_OPEN_POSITIVE_LOOKAHEAD T_OPEN_NEGATIVE_LOOKAHEAD T_OPEN_POSITIVE_LOOKBEHIND T_OPEN_NEGATIVE_LOOKBEHIND
@@ -756,6 +756,18 @@ elementary_re:
 					Valore val;
 					val.iVal = 0;
 					$$ = con(&yyget_extra(scanner)->arena, AST_RECURSE, val);
+				}
+				| T_KW_UNA T_KW_SEQUENZA T_KW_DI T_KW_NUOVA T_KW_LINEA
+				{
+					Valore val;
+					val.cVal = 'R';
+					$$ = con(&yyget_extra(scanner)->arena, AST_NEWLINE_SEQ, val);
+				}
+				| T_KW_UN T_KW_CARATTERE T_KW_DIVERSO T_KW_DA T_KW_NUOVA T_KW_LINEA
+				{
+					Valore val;
+					val.cVal = 'N';
+					$$ = con(&yyget_extra(scanner)->arena, AST_NON_NEWLINE, val);
 				}
 				| T_KW_CHIAMATA T_KW_A T_KW_GRUPPO T_INTEGER
 				{
@@ -1604,6 +1616,24 @@ char:
 					val.cVal = 'B';
 					$$ = con(&yyget_extra(scanner)->arena, AST_SPECIALCHAR, val);
 				}
+				| T_KW_UNO T_KW_SPAZIO T_KW_BIANCO T_KW_ORIZZONTALE
+				{
+					Valore val;
+					val.cVal = 'h';
+					$$ = con(&yyget_extra(scanner)->arena, AST_SPECIALCHAR, val);
+				}
+				| T_KW_UN T_KW_CARATTERE T_KW_DIVERSO T_KW_DA T_KW_SPAZI T_KW_BIANCHI T_KW_ORIZZONTALI
+				{
+					Valore val;
+					val.cVal = 'H';
+					$$ = con(&yyget_extra(scanner)->arena, AST_SPECIALCHAR, val);
+				}
+				| T_KW_UN T_KW_CARATTERE T_KW_DIVERSO T_KW_DA T_KW_SPAZI T_KW_BIANCHI T_KW_VERTICALI
+				{
+					Valore val;
+					val.cVal = 'V';
+					$$ = con(&yyget_extra(scanner)->arena, AST_SPECIALCHAR, val);
+				}
 				| T_KW_UN T_KW_CARATTERE T_KW_ASCII T_KW_DI T_KW_CONTROLLO T_CHAR
 				{
 					Valore val;
@@ -1825,6 +1855,23 @@ octal:
 						YYABORT;
 					}
 					$$ = conStr(&yyget_extra(scanner)->arena, AST_OCTAL, $7);
+				}
+				| T_KW_UN T_KW_CARATTERE T_KW_CORRISPONDENTE T_KW_AL T_KW_CODICE T_KW_OTTALE T_OCTAL_BRACE_STR
+				{
+					unsigned long cp;
+					char *endp = NULL;
+					errno = 0;
+					cp = strtoul($7, &endp, 8);
+					if ( errno == ERANGE || cp > 0x10FFFFUL )
+					{
+						char szError[1024];
+						snprintf(szError, sizeof(szError), "codice ottale non valido '{%s}'.\n", $7);
+						yyerror(&@7, scanner, pTree, szInput, countGroups, szError);
+						free($7);
+						$$ = NULL;
+						YYABORT;
+					}
+					$$ = conStr(&yyget_extra(scanner)->arena, AST_OCTAL_BRACE, $7);
 				}
 				;
 				

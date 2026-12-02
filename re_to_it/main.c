@@ -497,6 +497,18 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 		else if ( pTree->type1 == AST_OCTAL )
 		{
 			fprintf(stdout, "un carattere corrispondente al codice ottale %s", pTree->u.con.value.strVal);
+		}
+		else if ( pTree->type1 == AST_OCTAL_BRACE )
+		{
+			fprintf(stdout, "un carattere corrispondente al codice ottale {%s}", pTree->u.con.value.strVal);
+		}
+		else if ( pTree->type1 == AST_NEWLINE_SEQ )
+		{
+			fprintf(stdout, "una sequenza di nuova linea");
+		}
+		else if ( pTree->type1 == AST_NON_NEWLINE )
+		{
+			fprintf(stdout, "un carattere diverso da nuova linea");
 		}		
 		else if ( pTree->type1 == AST_HEX )
 		{
@@ -573,6 +585,15 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 						fprintf(stdout, "una posizione che non sia un confine di parola");
 					else
 						fprintf(stdout, "\"B\"");
+					break;
+				case 'h':
+					fprintf(stdout, "uno spazio bianco orizzontale");
+					break;
+				case 'H':
+					fprintf(stdout, "un carattere diverso da spazi bianchi orizzontali");
+					break;
+				case 'V':
+					fprintf(stdout, "un carattere diverso da spazi bianchi verticali");
 					break;
 				case 'd':
 					fprintf(stdout, "un carattere numerico");
@@ -887,6 +908,7 @@ int main ( int argc, char * argv[] )
 	lexParam.xStack = NULL;
 	lexParam.xDepth = 0;
 	lexParam.xCap = 0;
+	lexParam.uniNeg = 0;
 	arenaInit(&lexParam.arena, 4096);
 	
 	if ( argc != 2 )

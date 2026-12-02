@@ -73,11 +73,11 @@ if [ "$#" -gt 0 ]; then
   step_invalid=()
 else
   step_valid=(
-    '(?x) a b # commento' '(?x: a + ) b' '(?x) [a b] \ \#'
-    '(?x)(?-x) a b' $'(?x) a # comm\n b' '(?:(?x) a ) b'
+    '\h\H\V\R\N' '[\h\H\V]' '\o{101}\o{12}[\o{101}-\o{132}]'
+    '\N{U+0041}' '\p{^L}\P{^L}\p{^Latin}\P{^InCyrillic}'
   )
   step_invalid=(
-    '(?x) [z-a]' '(?x) (a) \2' $'(?x) a # comm\n [z-a]'
+    '[\R]' '[\N]' '[\h-a]' '[a-\V]' '\o{}' '\o{8}' '\o{7777777}' '\N{U+110000}' '\p{^}'
   )
 fi
 

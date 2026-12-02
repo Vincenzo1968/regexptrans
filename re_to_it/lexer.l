@@ -133,7 +133,7 @@ static void apply_x_flag(int *pXMode, const char *s)
 %x class
 %x literal
 %x uni
-%x unineg
+%x unibrace
 %x ext_comment
 
 UTF8_2  [\xC2-\xDF][\x80-\xBF]
@@ -232,428 +232,304 @@ UTF8_CH {UTF8_2}|{UTF8_3}|{UTF8_4}
 						return T_COMMENT_UNTERMINATED;
 					}
 
-<INITIAL,class>\\p						{yyextra->prevState = YYSTATE; BEGIN(uni); return T_UNICODE_START;}
-<INITIAL,class>\\P						{yyextra->prevState = YYSTATE; BEGIN(unineg); return T_UNICODE_START_NEG;}
-<uni,unineg>"{Letter}"					|
-<uni,unineg>"{L}"						|
-<uni,unineg>"L"							{
-											if ( YYSTATE == uni )
-												yylval->iValue = UPROP_Letter;
-											else
-												yylval->iValue = -UPROP_Letter;
+<INITIAL,class>\\p						{yyextra->prevState = YYSTATE; yyextra->uniNeg = 0; BEGIN(uni); return T_UNICODE_START;}
+<INITIAL,class>\\P						{yyextra->prevState = YYSTATE; yyextra->uniNeg = 1; BEGIN(uni); return T_UNICODE_START_NEG;}
+<uni>"{^"								{yyextra->uniNeg ^= 1; BEGIN(unibrace);}
+<uni>"{"								{BEGIN(unibrace);}
+<unibrace>"Letter}"	|
+<unibrace>"L}"	|
+<uni>"L"		{
+											yylval->iValue = yyextra->uniNeg ? -UPROP_Letter : UPROP_Letter;
 											BEGIN(yyextra->prevState);
 											yyextra->bFirstClass = 0;
 											return T_UNICODE_PROP_ID;
 										}
-<uni,unineg>"{Lowercase_Letter}"		|
-<uni,unineg>"{Ll}"						{
-											if ( YYSTATE == uni )
-												yylval->iValue = UPROP_Lowercase_Letter;
-											else
-												yylval->iValue = -UPROP_Lowercase_Letter;
+<unibrace>"Lowercase_Letter}"	|
+<unibrace>"Ll}"		{
+											yylval->iValue = yyextra->uniNeg ? -UPROP_Lowercase_Letter : UPROP_Lowercase_Letter;
 											BEGIN(yyextra->prevState);
 											yyextra->bFirstClass = 0;
 											return T_UNICODE_PROP_ID;
 										}
-<uni,unineg>"{Uppercase_Letter}"		|
-<uni,unineg>"{Lu}"						{
-											if ( YYSTATE == uni )
-												yylval->iValue = UPROP_Uppercase_Letter;
-											else
-												yylval->iValue = -UPROP_Uppercase_Letter;
+<unibrace>"Uppercase_Letter}"	|
+<unibrace>"Lu}"		{
+											yylval->iValue = yyextra->uniNeg ? -UPROP_Uppercase_Letter : UPROP_Uppercase_Letter;
 											BEGIN(yyextra->prevState);
 											yyextra->bFirstClass = 0;
 											return T_UNICODE_PROP_ID;
 										}
-<uni,unineg>"{Titlecase_Letter}"		|
-<uni,unineg>"{Lt}"						{
-											if ( YYSTATE == uni )
-												yylval->iValue = UPROP_Titlecase_Letter;
-											else
-												yylval->iValue = -UPROP_Titlecase_Letter;
+<unibrace>"Titlecase_Letter}"	|
+<unibrace>"Lt}"		{
+											yylval->iValue = yyextra->uniNeg ? -UPROP_Titlecase_Letter : UPROP_Titlecase_Letter;
 											BEGIN(yyextra->prevState);
 											yyextra->bFirstClass = 0;
 											return T_UNICODE_PROP_ID;
 										}
-<uni,unineg>"{Cased_Letter}"			|
-<uni,unineg>"{L&}"						{
-											if ( YYSTATE == uni )
-												yylval->iValue = UPROP_Cased_Letter;
-											else
-												yylval->iValue = -UPROP_Cased_Letter;
+<unibrace>"Cased_Letter}"	|
+<unibrace>"L&}"		{
+											yylval->iValue = yyextra->uniNeg ? -UPROP_Cased_Letter : UPROP_Cased_Letter;
 											BEGIN(yyextra->prevState);
 											yyextra->bFirstClass = 0;
 											return T_UNICODE_PROP_ID;
 										}
-<uni,unineg>"{Modifier_Letter}"			|
-<uni,unineg>"{Lm}"						{
-											if ( YYSTATE == uni )
-												yylval->iValue = UPROP_Modifier_Letter;
-											else
-												yylval->iValue = -UPROP_Modifier_Letter;
+<unibrace>"Modifier_Letter}"	|
+<unibrace>"Lm}"		{
+											yylval->iValue = yyextra->uniNeg ? -UPROP_Modifier_Letter : UPROP_Modifier_Letter;
 											BEGIN(yyextra->prevState);
 											yyextra->bFirstClass = 0;
 											return T_UNICODE_PROP_ID;
 										}
-<uni,unineg>"{Other_Letter}"			|
-<uni,unineg>"{Lo}"						{
-											if ( YYSTATE == uni )
-												yylval->iValue = UPROP_Other_Letter;
-											else
-												yylval->iValue = -UPROP_Other_Letter;
+<unibrace>"Other_Letter}"	|
+<unibrace>"Lo}"		{
+											yylval->iValue = yyextra->uniNeg ? -UPROP_Other_Letter : UPROP_Other_Letter;
 											BEGIN(yyextra->prevState);
 											yyextra->bFirstClass = 0;
 											return T_UNICODE_PROP_ID;
 										}
-<uni,unineg>"{Mark}"					|
-<uni,unineg>"{M}"						|
-<uni,unineg>"M"							{
-											if ( YYSTATE == uni )
-												yylval->iValue = UPROP_Mark;
-											else
-												yylval->iValue = -UPROP_Mark;
+<unibrace>"Mark}"	|
+<unibrace>"M}"	|
+<uni>"M"		{
+											yylval->iValue = yyextra->uniNeg ? -UPROP_Mark : UPROP_Mark;
 											BEGIN(yyextra->prevState);
 											yyextra->bFirstClass = 0;
 											return T_UNICODE_PROP_ID;
 										}
-<uni,unineg>"{Non_Spacing_Mark}"		|
-<uni,unineg>"{Mn}"						{
-											if ( YYSTATE == uni )
-												yylval->iValue = UPROP_Non_Spacing_Mark;
-											else
-												yylval->iValue = -UPROP_Non_Spacing_Mark;											
+<unibrace>"Non_Spacing_Mark}"	|
+<unibrace>"Mn}"		{
+											yylval->iValue = yyextra->uniNeg ? -UPROP_Non_Spacing_Mark : UPROP_Non_Spacing_Mark;
 											BEGIN(yyextra->prevState);
 											yyextra->bFirstClass = 0;
 											return T_UNICODE_PROP_ID;
 										}
-<uni,unineg>"{Spacing_Combining_Mark}"	|
-<uni,unineg>"{Mc}"						{
-											if ( YYSTATE == uni )
-												yylval->iValue = UPROP_Spacing_Combining_Mark;
-											else
-												yylval->iValue = -UPROP_Spacing_Combining_Mark;
+<unibrace>"Spacing_Combining_Mark}"	|
+<unibrace>"Mc}"		{
+											yylval->iValue = yyextra->uniNeg ? -UPROP_Spacing_Combining_Mark : UPROP_Spacing_Combining_Mark;
 											BEGIN(yyextra->prevState);
 											yyextra->bFirstClass = 0;
 											return T_UNICODE_PROP_ID;
 										}
-<uni,unineg>"{Enclosing_Mark}"			|
-<uni,unineg>"{Me}"						{
-											if ( YYSTATE == uni )
-												yylval->iValue = UPROP_Enclosing_Mark;
-											else
-												yylval->iValue = -UPROP_Enclosing_Mark;
+<unibrace>"Enclosing_Mark}"	|
+<unibrace>"Me}"		{
+											yylval->iValue = yyextra->uniNeg ? -UPROP_Enclosing_Mark : UPROP_Enclosing_Mark;
 											BEGIN(yyextra->prevState);
 											yyextra->bFirstClass = 0;
 											return T_UNICODE_PROP_ID;
 										}
-<uni,unineg>"{Separator}"				|
-<uni,unineg>"{Z}"						|
-<uni,unineg>"Z"							{
-											if ( YYSTATE == uni )
-												yylval->iValue = UPROP_Separator;
-											else
-												yylval->iValue = -UPROP_Separator;
+<unibrace>"Separator}"	|
+<unibrace>"Z}"	|
+<uni>"Z"		{
+											yylval->iValue = yyextra->uniNeg ? -UPROP_Separator : UPROP_Separator;
 											BEGIN(yyextra->prevState);
 											yyextra->bFirstClass = 0;
 											return T_UNICODE_PROP_ID;
 										}
-<uni,unineg>"{Space_Separator}"			|
-<uni,unineg>"{Zs}"						{
-											if ( YYSTATE == uni )
-												yylval->iValue = UPROP_Space_Separator;
-											else
-												yylval->iValue = -UPROP_Space_Separator;
+<unibrace>"Space_Separator}"	|
+<unibrace>"Zs}"		{
+											yylval->iValue = yyextra->uniNeg ? -UPROP_Space_Separator : UPROP_Space_Separator;
 											BEGIN(yyextra->prevState);
 											yyextra->bFirstClass = 0;
 											return T_UNICODE_PROP_ID;
 										}
-<uni,unineg>"{Line_Separator}"			|
-<uni,unineg>"{Zl}"						{
-											if ( YYSTATE == uni )
-												yylval->iValue = UPROP_Line_Separator;
-											else
-												yylval->iValue = -UPROP_Line_Separator;
+<unibrace>"Line_Separator}"	|
+<unibrace>"Zl}"		{
+											yylval->iValue = yyextra->uniNeg ? -UPROP_Line_Separator : UPROP_Line_Separator;
 											BEGIN(yyextra->prevState);
 											yyextra->bFirstClass = 0;
 											return T_UNICODE_PROP_ID;
 										}
-<uni,unineg>"{Paragraph_Separator}"		|
-<uni,unineg>"{Zp}"						{
-											if ( YYSTATE == uni )
-												yylval->iValue = UPROP_Paragraph_Separator;
-											else
-												yylval->iValue = -UPROP_Paragraph_Separator;
+<unibrace>"Paragraph_Separator}"	|
+<unibrace>"Zp}"		{
+											yylval->iValue = yyextra->uniNeg ? -UPROP_Paragraph_Separator : UPROP_Paragraph_Separator;
 											BEGIN(yyextra->prevState);
 											yyextra->bFirstClass = 0;
 											return T_UNICODE_PROP_ID;
 										}
-<uni,unineg>"{Symbol}"					|
-<uni,unineg>"{S}"						|
-<uni,unineg>"S"							{
-											if ( YYSTATE == uni )
-												yylval->iValue = UPROP_Symbol;
-											else
-												yylval->iValue = -UPROP_Symbol;
+<unibrace>"Symbol}"	|
+<unibrace>"S}"	|
+<uni>"S"		{
+											yylval->iValue = yyextra->uniNeg ? -UPROP_Symbol : UPROP_Symbol;
 											BEGIN(yyextra->prevState);
 											yyextra->bFirstClass = 0;
 											return T_UNICODE_PROP_ID;
 										}
-<uni,unineg>"{Math_Symbol}"				|
-<uni,unineg>"{Sm}"						{
-											if ( YYSTATE == uni )
-												yylval->iValue = UPROP_Math_Symbol;
-											else
-												yylval->iValue = -UPROP_Math_Symbol;
+<unibrace>"Math_Symbol}"	|
+<unibrace>"Sm}"		{
+											yylval->iValue = yyextra->uniNeg ? -UPROP_Math_Symbol : UPROP_Math_Symbol;
 											BEGIN(yyextra->prevState);
 											yyextra->bFirstClass = 0;
 											return T_UNICODE_PROP_ID;
 										}
-<uni,unineg>"{Currency_Symbol}"			|
-<uni,unineg>"{Sc}"						{
-											if ( YYSTATE == uni )
-												yylval->iValue = UPROP_Currency_Symbol;
-											else
-												yylval->iValue = -UPROP_Currency_Symbol;
+<unibrace>"Currency_Symbol}"	|
+<unibrace>"Sc}"		{
+											yylval->iValue = yyextra->uniNeg ? -UPROP_Currency_Symbol : UPROP_Currency_Symbol;
 											BEGIN(yyextra->prevState);
 											yyextra->bFirstClass = 0;
 											return T_UNICODE_PROP_ID;
 										}
-<uni,unineg>"{Modifier_Symbol}"			|
-<uni,unineg>"{Sk}"						{
-											if ( YYSTATE == uni )
-												yylval->iValue = UPROP_Modifier_Symbol;
-											else
-												yylval->iValue = -UPROP_Modifier_Symbol;
+<unibrace>"Modifier_Symbol}"	|
+<unibrace>"Sk}"		{
+											yylval->iValue = yyextra->uniNeg ? -UPROP_Modifier_Symbol : UPROP_Modifier_Symbol;
 											BEGIN(yyextra->prevState);
 											yyextra->bFirstClass = 0;
 											return T_UNICODE_PROP_ID;
 										}
-<uni,unineg>"{Other_Symbol}"			|
-<uni,unineg>"{So}"						{
-											if ( YYSTATE == uni )
-												yylval->iValue = UPROP_Other_Symbol;
-											else
-												yylval->iValue = -UPROP_Other_Symbol;
+<unibrace>"Other_Symbol}"	|
+<unibrace>"So}"		{
+											yylval->iValue = yyextra->uniNeg ? -UPROP_Other_Symbol : UPROP_Other_Symbol;
 											BEGIN(yyextra->prevState);
 											yyextra->bFirstClass = 0;
 											return T_UNICODE_PROP_ID;
 										}
-<uni,unineg>"{Number}"					|
-<uni,unineg>"{N}"						|
-<uni,unineg>"N"							{
-											if ( YYSTATE == uni )
-												yylval->iValue = UPROP_Number;
-											else
-												yylval->iValue = -UPROP_Number;
+<unibrace>"Number}"	|
+<unibrace>"N}"	|
+<uni>"N"		{
+											yylval->iValue = yyextra->uniNeg ? -UPROP_Number : UPROP_Number;
 											BEGIN(yyextra->prevState);
 											yyextra->bFirstClass = 0;
 											return T_UNICODE_PROP_ID;
 										}
-<uni,unineg>"{Decimal_Digit_Number}"	|
-<uni,unineg>"{Nd}"						{
-											if ( YYSTATE == uni )
-												yylval->iValue = UPROP_Decimal_Digit_Number;
-											else
-												yylval->iValue = -UPROP_Decimal_Digit_Number;
+<unibrace>"Decimal_Digit_Number}"	|
+<unibrace>"Nd}"		{
+											yylval->iValue = yyextra->uniNeg ? -UPROP_Decimal_Digit_Number : UPROP_Decimal_Digit_Number;
 											BEGIN(yyextra->prevState);
 											yyextra->bFirstClass = 0;
 											return T_UNICODE_PROP_ID;
 										}
-<uni,unineg>"{Letter_Number}"			|
-<uni,unineg>"{Nl}"						{
-											if ( YYSTATE == uni )
-												yylval->iValue = UPROP_Letter_Number;
-											else
-												yylval->iValue = -UPROP_Letter_Number;
+<unibrace>"Letter_Number}"	|
+<unibrace>"Nl}"		{
+											yylval->iValue = yyextra->uniNeg ? -UPROP_Letter_Number : UPROP_Letter_Number;
 											BEGIN(yyextra->prevState);
 											yyextra->bFirstClass = 0;
 											return T_UNICODE_PROP_ID;
 										}
-<uni,unineg>"{Other_Number}"			|
-<uni,unineg>"{No}"						{
-											if ( YYSTATE == uni )
-												yylval->iValue = UPROP_Other_Number;
-											else
-												yylval->iValue = -UPROP_Other_Number;
+<unibrace>"Other_Number}"	|
+<unibrace>"No}"		{
+											yylval->iValue = yyextra->uniNeg ? -UPROP_Other_Number : UPROP_Other_Number;
 											BEGIN(yyextra->prevState);
 											yyextra->bFirstClass = 0;
 											return T_UNICODE_PROP_ID;
 										}
-<uni,unineg>"{Punctuation}"				|
-<uni,unineg>"{P}"						|
-<uni,unineg>"P"							{
-											if ( YYSTATE == uni )
-												yylval->iValue = UPROP_Punctuation;
-											else
-												yylval->iValue = -UPROP_Punctuation;
+<unibrace>"Punctuation}"	|
+<unibrace>"P}"	|
+<uni>"P"		{
+											yylval->iValue = yyextra->uniNeg ? -UPROP_Punctuation : UPROP_Punctuation;
 											BEGIN(yyextra->prevState);
 											yyextra->bFirstClass = 0;
 											return T_UNICODE_PROP_ID;
 										}
-<uni,unineg>"{Dash_Punctuation}"		|
-<uni,unineg>"{Pd}"						{
-											if ( YYSTATE == uni )
-												yylval->iValue = UPROP_Dash_Punctuation;
-											else
-												yylval->iValue = -UPROP_Dash_Punctuation;
+<unibrace>"Dash_Punctuation}"	|
+<unibrace>"Pd}"		{
+											yylval->iValue = yyextra->uniNeg ? -UPROP_Dash_Punctuation : UPROP_Dash_Punctuation;
 											BEGIN(yyextra->prevState);
 											yyextra->bFirstClass = 0;
 											return T_UNICODE_PROP_ID;
 										}
-<uni,unineg>"{Open_Punctuation}"		|
-<uni,unineg>"{Ps}"						{
-											if ( YYSTATE == uni )
-												yylval->iValue = UPROP_Open_Punctuation;
-											else
-												yylval->iValue = -UPROP_Open_Punctuation;
+<unibrace>"Open_Punctuation}"	|
+<unibrace>"Ps}"		{
+											yylval->iValue = yyextra->uniNeg ? -UPROP_Open_Punctuation : UPROP_Open_Punctuation;
 											BEGIN(yyextra->prevState);
 											yyextra->bFirstClass = 0;
 											return T_UNICODE_PROP_ID;
 										}
-<uni,unineg>"{Close_Punctuation}"		|
-<uni,unineg>"{Pe}"						{
-											if ( YYSTATE == uni )
-												yylval->iValue = UPROP_Close_Punctuation;
-											else
-												yylval->iValue = -UPROP_Close_Punctuation;
+<unibrace>"Close_Punctuation}"	|
+<unibrace>"Pe}"		{
+											yylval->iValue = yyextra->uniNeg ? -UPROP_Close_Punctuation : UPROP_Close_Punctuation;
 											BEGIN(yyextra->prevState);
 											yyextra->bFirstClass = 0;
 											return T_UNICODE_PROP_ID;
 										}
-<uni,unineg>"{Initial_Punctuation}"		|
-<uni,unineg>"{Pi}"						{
-											if ( YYSTATE == uni )
-												yylval->iValue = UPROP_Initial_Punctuation;
-											else
-												yylval->iValue = -UPROP_Initial_Punctuation;
+<unibrace>"Initial_Punctuation}"	|
+<unibrace>"Pi}"		{
+											yylval->iValue = yyextra->uniNeg ? -UPROP_Initial_Punctuation : UPROP_Initial_Punctuation;
 											BEGIN(yyextra->prevState);
 											yyextra->bFirstClass = 0;
 											return T_UNICODE_PROP_ID;
 										}
-<uni,unineg>"{Final_Punctuation}"		|
-<uni,unineg>"{Pf}"						{
-											if ( YYSTATE == uni )
-												yylval->iValue = UPROP_Final_Punctuation;
-											else
-												yylval->iValue = -UPROP_Final_Punctuation;
+<unibrace>"Final_Punctuation}"	|
+<unibrace>"Pf}"		{
+											yylval->iValue = yyextra->uniNeg ? -UPROP_Final_Punctuation : UPROP_Final_Punctuation;
 											BEGIN(yyextra->prevState);
 											yyextra->bFirstClass = 0;
 											return T_UNICODE_PROP_ID;
 										}
-<uni,unineg>"{Connector_Punctuation}"	|
-<uni,unineg>"{Pc}"						{
-											if ( YYSTATE == uni )
-												yylval->iValue = UPROP_Connector_Punctuation;
-											else
-												yylval->iValue = -UPROP_Connector_Punctuation;
+<unibrace>"Connector_Punctuation}"	|
+<unibrace>"Pc}"		{
+											yylval->iValue = yyextra->uniNeg ? -UPROP_Connector_Punctuation : UPROP_Connector_Punctuation;
 											BEGIN(yyextra->prevState);
 											yyextra->bFirstClass = 0;
 											return T_UNICODE_PROP_ID;
 										}
-<uni,unineg>"{Other_Punctuation}"		|
-<uni,unineg>"{Po}"						{
-											if ( YYSTATE == uni )
-												yylval->iValue = UPROP_Other_Punctuation;
-											else
-												yylval->iValue = -UPROP_Other_Punctuation;
+<unibrace>"Other_Punctuation}"	|
+<unibrace>"Po}"		{
+											yylval->iValue = yyextra->uniNeg ? -UPROP_Other_Punctuation : UPROP_Other_Punctuation;
 											BEGIN(yyextra->prevState);
 											yyextra->bFirstClass = 0;
 											return T_UNICODE_PROP_ID;
 										}
-<uni,unineg>"{Other}"					|
-<uni,unineg>"{C}"						|
-<uni,unineg>"C"							{
-											if ( YYSTATE == uni )
-												yylval->iValue = UPROP_Other;
-											else
-												yylval->iValue = -UPROP_Other;
+<unibrace>"Other}"	|
+<unibrace>"C}"	|
+<uni>"C"		{
+											yylval->iValue = yyextra->uniNeg ? -UPROP_Other : UPROP_Other;
 											BEGIN(yyextra->prevState);
 											yyextra->bFirstClass = 0;
 											return T_UNICODE_PROP_ID;
 										}
-<uni,unineg>"{Control}"					|
-<uni,unineg>"{Cc}"						{
-											if ( YYSTATE == uni )
-												yylval->iValue = UPROP_Control;
-											else
-												yylval->iValue = -UPROP_Control;
+<unibrace>"Control}"	|
+<unibrace>"Cc}"		{
+											yylval->iValue = yyextra->uniNeg ? -UPROP_Control : UPROP_Control;
 											BEGIN(yyextra->prevState);
 											yyextra->bFirstClass = 0;
 											return T_UNICODE_PROP_ID;
 										}
-<uni,unineg>"{Format}"					|
-<uni,unineg>"{Cf}"						{
-											if ( YYSTATE == uni )
-												yylval->iValue = UPROP_Format;
-											else
-												yylval->iValue = -UPROP_Format;
+<unibrace>"Format}"	|
+<unibrace>"Cf}"		{
+											yylval->iValue = yyextra->uniNeg ? -UPROP_Format : UPROP_Format;
 											BEGIN(yyextra->prevState);
 											yyextra->bFirstClass = 0;
 											return T_UNICODE_PROP_ID;
 										}
-<uni,unineg>"{Private_Use}"				|
-<uni,unineg>"{Co}"						{
-											if ( YYSTATE == uni )
-												yylval->iValue = UPROP_Private_Use;
-											else
-												yylval->iValue = -UPROP_Private_Use;
+<unibrace>"Private_Use}"	|
+<unibrace>"Co}"		{
+											yylval->iValue = yyextra->uniNeg ? -UPROP_Private_Use : UPROP_Private_Use;
 											BEGIN(yyextra->prevState);
 											yyextra->bFirstClass = 0;
 											return T_UNICODE_PROP_ID;
 										}
-<uni,unineg>"{Surrogate}"				|
-<uni,unineg>"{Cs}"						{
-											if ( YYSTATE == uni )
-												yylval->iValue = UPROP_Surrogate;
-											else
-												yylval->iValue = -UPROP_Surrogate;
+<unibrace>"Surrogate}"	|
+<unibrace>"Cs}"		{
+											yylval->iValue = yyextra->uniNeg ? -UPROP_Surrogate : UPROP_Surrogate;
 											BEGIN(yyextra->prevState);
 											yyextra->bFirstClass = 0;
 											return T_UNICODE_PROP_ID;
 										}
-<uni,unineg>"{Unassigned}"				|
-<uni,unineg>"{Cn}"						{
-											if ( YYSTATE == uni )
-												yylval->iValue = UPROP_Unassigned;
-											else
-												yylval->iValue = -UPROP_Unassigned;
+<unibrace>"Unassigned}"	|
+<unibrace>"Cn}"		{
+											yylval->iValue = yyextra->uniNeg ? -UPROP_Unassigned : UPROP_Unassigned;
 											BEGIN(yyextra->prevState);
 											yyextra->bFirstClass = 0;
 											return T_UNICODE_PROP_ID;
 										}
-
-<uni,unineg>\{I(n|s)[[:alnum:]_-]+\}	{
+<unibrace>I(n|s)[[:alnum:]_-]+"}"		{
 											char myBlock[256];
-											
-											int copyLen = yyleng - 2;
+											int copyLen = yyleng - 1;
 											if ( copyLen >= (int)sizeof(myBlock) )
 												copyLen = (int)sizeof(myBlock) - 1;
-											memcpy(myBlock, &yytext[1], copyLen);
+											memcpy(myBlock, yytext, copyLen);
 											myBlock[copyLen] = '\0';
 
-											yylval->strValue = (char*)malloc(sizeof(char)*strlen(myBlock)+1);
-											strcpy(yylval->strValue, myBlock);											
+											yylval->strValue = (char*)malloc(strlen(myBlock) + 1);
+											strcpy(yylval->strValue, myBlock);
 											yyextra->bFirstClass = 0;
-											
+
 											if ( findUnicodeBlock(myBlock) != NULL )
 											{
-												if ( YYSTATE == uni )
-												{
-													BEGIN(yyextra->prevState);
-													return T_UNICODE_BLOCK;
-												}
-												else
-												{
-													BEGIN(yyextra->prevState);
-													return T_UNICODE_BLOCK_NEG;
-												}
+												BEGIN(yyextra->prevState);
+												return yyextra->uniNeg ? T_UNICODE_BLOCK_NEG : T_UNICODE_BLOCK;
 											}
 											else if ( isUnicodeScript(myBlock) )
 											{
-												/* script come Inherited, non un blocco */
-												int token = (YYSTATE == uni) ? T_UNICODE_SCRIPT : T_UNICODE_SCRIPT_NEG;
 												BEGIN(yyextra->prevState);
-												return token;
+												return yyextra->uniNeg ? T_UNICODE_SCRIPT_NEG : T_UNICODE_SCRIPT;
 											}
 											else
 											{
@@ -661,32 +537,22 @@ UTF8_CH {UTF8_2}|{UTF8_3}|{UTF8_4}
 												return T_UNICODE_INVALID;
 											}
 										}
-
-<uni,unineg>\{[A-Z][[:alpha:]_]+\}		{
+<unibrace>[A-Z][[:alpha:]_]+"}"			{
 											char myScript[256];
-											
-											int copyLen = yyleng - 2;
+											int copyLen = yyleng - 1;
 											if ( copyLen >= (int)sizeof(myScript) )
 												copyLen = (int)sizeof(myScript) - 1;
-											memcpy(myScript, &yytext[1], copyLen);
+											memcpy(myScript, yytext, copyLen);
 											myScript[copyLen] = '\0';
-																					
-											yylval->strValue = (char*)malloc(sizeof(char)*strlen(myScript)+1);
+
+											yylval->strValue = (char*)malloc(strlen(myScript) + 1);
 											strcpy(yylval->strValue, myScript);
 											yyextra->bFirstClass = 0;
-											
+
 											if ( isUnicodeScript(myScript) )
 											{
-												if ( YYSTATE == uni )
-												{
-													BEGIN(yyextra->prevState);
-													return T_UNICODE_SCRIPT;
-												}
-												else
-												{
-													BEGIN(yyextra->prevState);
-													return T_UNICODE_SCRIPT_NEG;
-												}
+												BEGIN(yyextra->prevState);
+												return yyextra->uniNeg ? T_UNICODE_SCRIPT_NEG : T_UNICODE_SCRIPT;
 											}
 											else
 											{
@@ -694,16 +560,15 @@ UTF8_CH {UTF8_2}|{UTF8_3}|{UTF8_4}
 												return T_UNICODE_INVALID;
 											}
 										}
-										
-
-<uni,unineg>\{[[:alnum:][:digit:][:space:][:xdigit:][:cntrl:]]*\}	|
-<uni,unineg>.														{
-						yylval->strValue = (char*)malloc(sizeof(char)*strlen(yytext)+1);
-						strcpy(yylval->strValue, yytext);
-						BEGIN(yyextra->prevState);
-						yyextra->bFirstClass = 0;						
-						return T_UNICODE_INVALID;
-					}
+<unibrace>[^\n}]*"}"					|
+<unibrace>.								|
+<uni>.									{
+											yylval->strValue = (char*)malloc(strlen(yytext) + 1);
+											strcpy(yylval->strValue, yytext);
+											BEGIN(yyextra->prevState);
+											yyextra->bFirstClass = 0;
+											return T_UNICODE_INVALID;
+										}
 										
 <INITIAL,class>\\Q	{yyextra->prevState = YYSTATE; BEGIN(literal);}
 <literal>\\E		{BEGIN(yyextra->prevState);}
@@ -812,6 +677,30 @@ UTF8_CH {UTF8_2}|{UTF8_3}|{UTF8_4}
 						yyextra->bFirstClass = 0;
 						return T_HEX;
 					}
+<INITIAL,class>\\N\{U\+[0-9a-fA-F]+\}	{
+						unsigned long cp;
+						char *endp = NULL;
+						errno = 0;
+						cp = strtoul(&yytext[5], &endp, 16);
+						if ( errno == ERANGE || cp > 0x10FFFFUL )
+							return T_NUMBER_TOO_BIG;
+						yylval->strValue = dup_slice(yytext, 5, yyleng - 6);
+						yyextra->bFirstClass = 0;
+						return T_HEX;
+					}
+<INITIAL,class>\\o\{[0-7]+\}	{
+						unsigned long cp;
+						char *endp = NULL;
+						errno = 0;
+						cp = strtoul(&yytext[3], &endp, 8);
+						if ( errno == ERANGE || cp > 0x10FFFFUL )
+							return T_NUMBER_TOO_BIG;
+						yylval->strValue = dup_slice(yytext, 3, yyleng - 4);
+						yyextra->bFirstClass = 0;
+						return T_OCTAL_BRACE;
+					}
+<INITIAL>\\R		{return T_NEWLINE_SEQ;}
+<INITIAL>\\N		{return T_NON_NEWLINE;}
 "[^"				{
 						BEGIN(class);
 						yyextra->bFirstClass = 1;
@@ -868,6 +757,9 @@ UTF8_CH {UTF8_2}|{UTF8_3}|{UTF8_4}
 							case 'S':
 							case 'w':
 							case 'W':
+							case 'h':
+							case 'H':
+							case 'V':
 								yylval->cValue = yytext[1];
 								yyextra->bFirstClass = 0;
 								return T_SPECIAL;

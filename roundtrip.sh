@@ -35,7 +35,8 @@ regexes=(
   '\((?:[^()]++|(?R))*\)'
   '(a)(?(1)yes|no)|foo(*SKIP)(*F)'
   '(?|(a)|(b))\1'
-  '(?x) a b # commento' '(?x: a + ) b' '(?x) [a b] \ \#' '(?x)(?-x) a b' $'(?x) a # comm\n b' '(?|(a)(b)|(c))(?2)' '(?|(?<m>a)|(?<m>b))\k<m>' '(?|(?:(a)|(b))|(c))(d)\3' '(?|(?<a>x)|(?<a>y))(?J)(?<a>z)'
+  '(?x) a b # commento' '(?x: a + ) b'
+  '\h\H\V\R\N' '[\h\H\V]' '\o{101}\o{12}[\o{101}-\o{132}]' '\N{U+0041}' '\p{^L}\P{^L}\p{^Latin}\P{^InCyrillic}' '(?x) [a b] \ \#' '(?x)(?-x) a b' $'(?x) a # comm\n b' '(?|(a)(b)|(c))(?2)' '(?|(?<m>a)|(?<m>b))\k<m>' '(?|(?:(a)|(b))|(c))(d)\3' '(?|(?<a>x)|(?<a>y))(?J)(?<a>z)'
   '[a-c-e]' '[a-c--e]' '[[:digit:]-a]' '(a)(?(-1)x|y)' '(?(+1)x|y)(a)'
   '(?<!foo)(?>\d+|bar)'
   '(?<n>a)(?&n)'
@@ -80,6 +81,8 @@ atteso() {
     '(?x) [a b] \ \#')              printf '%s' '(?x)[a b] #' ;;
     '(?x)(?-x) a b')                 printf '%s' '(?x)(?-x) a b' ;;
     $'(?x) a # comm\n b')            printf '%s' '(?x)ab' ;;
+    '\N{U+0041}')                    printf '%s' '\x{0041}' ;;
+    '\p{^L}\P{^L}\p{^Latin}\P{^InCyrillic}') printf '%s' '\P{L}\p{L}\P{Latin}\p{InCyrillic}' ;;
     '(?<n>a)\g<n>')                  printf '%s' '(?<n>a)(?&n)' ;;
     "(?<n>a)\g'n'")                 printf '%s' '(?<n>a)(?&n)' ;;
     '(a)\g<1>')                      printf '%s' '(a)(?1)' ;;

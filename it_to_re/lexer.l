@@ -207,6 +207,14 @@ static int parse_number(const char *s, int *pValue)
 "opzioni"				{return T_KW_OPZIONI;}
 "ottale"				{BEGIN(ottale); return T_KW_OTTALE;}
 <ottale>[ \t]+			{}
+<ottale>"{"[0-7]+"}"	{
+							size_t len = (size_t)(yyleng - 2);
+							yylval->strValue = (char*)malloc(len + 1);
+							memcpy(yylval->strValue, yytext + 1, len);
+							yylval->strValue[len] = '\0';
+							BEGIN(INITIAL);
+							return T_OCTAL_BRACE_STR;
+						}
 <ottale>[0-7]{1,3}		{
 							yylval->strValue = (char*)malloc(strlen(yytext) + 1);
 							strcpy(yylval->strValue, yytext);
@@ -268,6 +276,10 @@ static int parse_number(const char *s, int *pValue)
 "varie"					{return T_KW_VARIE;}
 "vari"					{return T_KW_VARI;}
 "verticale"				{return T_KW_VERTICALE;}
+"verticali"				{return T_KW_VERTICALI;}
+"orizzontale"			{return T_KW_ORIZZONTALE;}
+"orizzontali"			{return T_KW_ORIZZONTALI;}
+"sequenza"				{return T_KW_SEQUENZA;}
 "viene"					{return T_KW_VIENE;}
 "virgolette"			{return T_KW_VIRGOLETTE;}
 "visibile"				{return T_KW_VISIBILE;}

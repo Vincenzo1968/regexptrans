@@ -207,6 +207,7 @@ static int node_codepoint(const nodeType *n, uint32_t *cp)
 			*cp = 0;
 			return 1;
 		case AST_OCTAL:
+		case AST_OCTAL_BRACE:
 			*cp = (uint32_t)strtoul(n->u.con.value.strVal, NULL, 8);
 			return 1;
 		case AST_HEX:
@@ -297,7 +298,7 @@ static char *normalize_backtrack_verb(const char *s)
 %token <cValue> T_POSIX_LOWER T_POSIX_PRINT T_POSIX_PUNCT T_POSIX_SPACE T_POSIX_UPPER T_POSIX_WORD T_POSIX_XDIGIT
 %token <iValue> T_INTEGER T_BACKREF T_UNICODE_PROP_ID
 %token <strValue> T_UNICODE_SCRIPT T_UNICODE_SCRIPT_NEG T_UNICODE_BLOCK T_UNICODE_BLOCK_NEG
-%token <strValue> T_OCTAL T_HEX T_UNICODE T_UNICODE_INVALID
+%token <strValue> T_OCTAL T_OCTAL_BRACE T_HEX T_UNICODE T_UNICODE_INVALID
 %token <strValue> T_POSIX_UNKNOWN T_POSIX_OUT
 %token <strValue> T_OPEN_NAMED_GROUP T_NAMED_BACKREF
 %token <strValue> T_INLINE_FLAGS T_OPEN_FLAGS_GROUP
@@ -309,7 +310,7 @@ static char *normalize_backtrack_verb(const char *s)
 %token <strValue> T_NAMED_RECURSE T_OPEN_COND_NAME T_OPEN_COND_QUOTED_NAME T_OPEN_COND_NAMED_RECURSE T_BACKTRACK_VERB
 %token <cValue> T_ESCAPE_UNKNOWN
 %token <iValue> T_G_BACKREF T_REL_BACKREF
-%token T_NUMBER_TOO_BIG T_COMMENT_UNTERMINATED
+%token T_NUMBER_TOO_BIG T_COMMENT_UNTERMINATED T_NEWLINE_SEQ T_NON_NEWLINE
 
 %type <nPtr> conditional cond_head
 
@@ -705,6 +706,18 @@ elementary_re:
 					val.iVal = $1;
 					$$ = con(&yyget_extra(scanner)->arena, AST_REL_RECURSE, val);
 				}
+				| T_NEWLINE_SEQ
+				{
+					Valore val;
+					val.cVal = 'R';
+					$$ = con(&yyget_extra(scanner)->arena, AST_NEWLINE_SEQ, val);
+				}
+				| T_NON_NEWLINE
+				{
+					Valore val;
+					val.cVal = 'N';
+					$$ = con(&yyget_extra(scanner)->arena, AST_NON_NEWLINE, val);
+				}
 				| T_NAMED_RECURSE
 				{
 					HashTable *pDati = NULL;
@@ -830,6 +843,14 @@ unicode_prop:
 				{
 					$$ = conStr(&yyget_extra(scanner)->arena, AST_UNICODE_BLOCK, $2);
 				}																
+				| T_UNICODE_START T_UNICODE_SCRIPT_NEG
+				{
+					$$ = conStr(&yyget_extra(scanner)->arena, AST_UNICODE_SCRIPT_NEG, $2);
+				}
+				| T_UNICODE_START T_UNICODE_BLOCK_NEG
+				{
+					$$ = conStr(&yyget_extra(scanner)->arena, AST_UNICODE_BLOCK_NEG, $2);
+				}
 				| T_UNICODE_START T_UNICODE_INVALID
 				{
 					char szError[1024];
@@ -856,6 +877,14 @@ unicode_prop_neg:
 				{
 					$$ = conStr(&yyget_extra(scanner)->arena, AST_UNICODE_BLOCK_NEG, $2);
 				}																			
+				| T_UNICODE_START_NEG T_UNICODE_SCRIPT
+				{
+					$$ = conStr(&yyget_extra(scanner)->arena, AST_UNICODE_SCRIPT, $2);
+				}
+				| T_UNICODE_START_NEG T_UNICODE_BLOCK
+				{
+					$$ = conStr(&yyget_extra(scanner)->arena, AST_UNICODE_BLOCK, $2);
+				}
 				| T_UNICODE_START_NEG T_UNICODE_INVALID
 				{
 					char szError[1024];
@@ -1005,6 +1034,10 @@ octal:
 				T_OCTAL
 				{
 					$$ = conStr(&yyget_extra(scanner)->arena, AST_OCTAL, $1);
+				}
+				| T_OCTAL_BRACE
+				{
+					$$ = conStr(&yyget_extra(scanner)->arena, AST_OCTAL_BRACE, $1);
 				}
 				;
 				

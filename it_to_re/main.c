@@ -383,6 +383,20 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 			flush_pending(pParams, '\\');
 			pParams->pendingOctal = pTree->u.con.value.strVal;
 		}
+		else if ( pTree->type1 == AST_OCTAL_BRACE )
+		{
+			emit_str(pParams, "\\o{");
+			emit_str(pParams, pTree->u.con.value.strVal);
+			emit_char(pParams, '}');
+		}
+		else if ( pTree->type1 == AST_NEWLINE_SEQ )
+		{
+			emit_str(pParams, "\\R");
+		}
+		else if ( pTree->type1 == AST_NON_NEWLINE )
+		{
+			emit_str(pParams, "\\N");
+		}
 		else if ( pTree->type1 == AST_HEX )
 		{
 			emit_str(pParams, "\\x{");
