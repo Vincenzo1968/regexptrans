@@ -12,8 +12,8 @@ AM_LFLAGS = -f -L -Ca
 retoit_SOURCES = main.c
 retoit_LDADD = libregexast.a $(top_builddir)/common/libcommon.a
 
-lexer.c lexer.h: lexer.l
-	flex -f -L -Ca lexer.l
+lexer.c lexer.h: $(srcdir)/lexer.l
+	flex -f -L -Ca $(srcdir)/lexer.l
 
-parser.c parser.h: parser.y
-	bison -vd -o parser.c parser.y
+parser.c parser.h: $(srcdir)/parser.y
+	bison -vd -o parser.c $(srcdir)/parser.y
