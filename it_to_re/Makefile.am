@@ -6,7 +6,7 @@ bin_PROGRAMS = ittore
 BUILT_SOURCES = parser.c parser.h lexer.c lexer.h
 AM_YFLAGS = -vd -o parser.c
 AM_LFLAGS = -f -L -Ca
-ittore_SOURCES = ast.c parser.y lexer.l main.c
+ittore_SOURCES = ast.c ast.h parser.y lexer.l main.c
 ittore_LDADD = $(top_builddir)/common/libcommon.a
 
 lexer.c lexer.h: $(srcdir)/lexer.l
