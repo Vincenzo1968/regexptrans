@@ -7,6 +7,7 @@ libregexast_a_SOURCES = ast.c ast.h parser.y lexer.l regex_parser.c regex_parser
 
 bin_PROGRAMS = retoit
 BUILT_SOURCES = parser.c parser.h lexer.c lexer.h
+CLEANFILES = parser.c parser.h parser.output lexer.c lexer.h
 AM_YFLAGS = -vd -o parser.c
 AM_LFLAGS = -f -L -Ca
 retoit_SOURCES = main.c

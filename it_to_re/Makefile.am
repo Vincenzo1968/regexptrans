@@ -4,6 +4,7 @@ AM_YACC = bison
 
 bin_PROGRAMS = ittore
 BUILT_SOURCES = parser.c parser.h lexer.c lexer.h
+CLEANFILES = parser.c parser.h parser.output lexer.c lexer.h
 AM_YFLAGS = -vd -o parser.c
 AM_LFLAGS = -f -L -Ca
 ittore_SOURCES = ast.c ast.h parser.y lexer.l main.c
