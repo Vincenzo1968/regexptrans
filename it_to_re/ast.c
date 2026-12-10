@@ -10,7 +10,7 @@
 nodeType *con(AstArena *pArena, int t1, Valore value)
 {
 	nodeType *p = (nodeType *)arenaAlloc(pArena, sizeof(nodeType));
-	if ( !p )
+	if (!p)
 	{
 		fprintf(stderr, "Errore 'ast con': memoria insufficiente.\n");
 		return NULL;
@@ -28,7 +28,7 @@ nodeType *conStr(AstArena *pArena, int t1, char *ownedStr)
 	Valore val;
 	val.strVal = arenaStrdup(pArena, ownedStr ? ownedStr : "");
 	free(ownedStr);
-	if ( !val.strVal )
+	if (!val.strVal)
 	{
 		fprintf(stderr, "Errore 'ast conStr': memoria insufficiente.\n");
 		return NULL;
@@ -45,7 +45,7 @@ nodeType *opr(AstArena *pArena, int oper, int nops, ...)
 
 	nodeSize = SIZEOF_NODETYPE + sizeof(oprNodeType) + (size_t)(nops - 1) * sizeof(nodeType *);
 	p = (nodeType *)arenaAlloc(pArena, nodeSize);
-	if ( !p )
+	if (!p)
 	{
 		fprintf(stderr, "Errore 'ast opr': memoria insufficiente.\n");
 		return NULL;
@@ -55,7 +55,7 @@ nodeType *opr(AstArena *pArena, int oper, int nops, ...)
 	p->u.opr.oper = oper;
 	p->u.opr.nops = nops;
 	va_start(ap, nops);
-	for ( i = 0; i < nops; i++ )
+	for (i = 0; i < nops; i++)
 		p->u.opr.op[i] = va_arg(ap, nodeType *);
 	va_end(ap);
 	return p;

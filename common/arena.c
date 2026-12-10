@@ -8,9 +8,9 @@
 static size_t align_up(size_t n)
 {
 	size_t rem = n % ARENA_ALIGN;
-	if ( rem == 0 )
+	if (rem == 0)
 		return n;
-	if ( n > SIZE_MAX - (ARENA_ALIGN - rem) )
+	if (n > SIZE_MAX - (ARENA_ALIGN - rem))
 		return 0;
 	return n + (ARENA_ALIGN - rem);
 }
@@ -29,10 +29,10 @@ void *arenaAlloc(AstArena *pArena, size_t size)
 	ArenaBlock *nb;
 	unsigned char *base;
 
-	if ( aligned == 0 )
+	if (aligned == 0)
 		return NULL;
 
-	if ( b && aligned <= b->cap - b->used )
+	if (b && aligned <= b->cap - b->used)
 	{
 		base = (unsigned char *)b->data + b->used;
 		b->used += aligned;
@@ -40,11 +40,11 @@ void *arenaAlloc(AstArena *pArena, size_t size)
 	}
 
 	cap = (aligned > pArena->defaultBlockSize) ? aligned : pArena->defaultBlockSize;
-	if ( cap > SIZE_MAX - offsetof(ArenaBlock, data) )
+	if (cap > SIZE_MAX - offsetof(ArenaBlock, data))
 		return NULL;
 
 	nb = (ArenaBlock *)malloc(offsetof(ArenaBlock, data) + cap);
-	if ( !nb )
+	if (!nb)
 		return NULL;
 
 	nb->next = pArena->head;
@@ -60,11 +60,11 @@ char *arenaStrdup(AstArena *pArena, const char *s)
 	size_t len;
 	char *dst;
 
-	if ( !s )
+	if (!s)
 		return NULL;
 	len = strlen(s) + 1U;
 	dst = (char *)arenaAlloc(pArena, len);
-	if ( !dst )
+	if (!dst)
 		return NULL;
 	memcpy(dst, s, len);
 	return dst;
@@ -73,7 +73,7 @@ char *arenaStrdup(AstArena *pArena, const char *s)
 void arenaFree(AstArena *pArena)
 {
 	ArenaBlock *b = pArena->head;
-	while ( b )
+	while (b)
 	{
 		ArenaBlock *next = b->next;
 		free(b);

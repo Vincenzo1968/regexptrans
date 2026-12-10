@@ -3,7 +3,7 @@
 
    Author: Vincenzo Lo Cicero.
    e-mail: vincenzo.locicero@libero.it
-       
+
    This file is part of regexprtrans.
 
    regexprtrans is free software: you can redistribute it and/or modify
@@ -22,7 +22,6 @@
 
 #ifndef UNICODE_TABLES_H
 #define UNICODE_TABLES_H
-
 
 typedef enum _UnicodePropertiesType
 {

@@ -3,7 +3,7 @@
 
    Author: Vincenzo Lo Cicero.
    e-mail: vincenzo.locicero@libero.it
-       
+
    This file is part of retoit.
 
    retoit is free software: you can redistribute it and/or modify
@@ -33,8 +33,8 @@
 #include "arena.h"
 
 typedef enum _enumTipo1
-{	
-	AST_OR,	
+{
+	AST_OR,
 	AST_CONCATENATION,
 	AST_STAR,
 	AST_PLUS,
@@ -43,14 +43,14 @@ typedef enum _enumTipo1
 	AST_LAZY_STAR,
 	AST_LAZY_PLUS,
 	AST_LAZY_QUESTION,
-	AST_LAZY_REPRANGE,	
+	AST_LAZY_REPRANGE,
 	AST_POSSESSIVE_STAR,
 	AST_POSSESSIVE_PLUS,
 	AST_POSSESSIVE_QUESTION,
 	AST_POSSESSIVE_REPRANGE,
 	AST_RANGE,
 	AST_GROUP,
-	//AST_LOOKAROUND,
+	// AST_LOOKAROUND,
 	AST_CONTROL_CHAR,
 	AST_ATOMIC_GROUP,
 	AST_BRANCH_RESET_GROUP,
@@ -111,19 +111,19 @@ typedef enum _enumTipo1
 	AST_UNICODE_SCRIPT,
 	AST_UNICODE_SCRIPT_NEG,
 	AST_UNICODE_BLOCK,
-	AST_UNICODE_BLOCK_NEG,	
-    AST_INTEGER,
-    AST_ANY,
-    AST_UNICODE_ANY,
-    AST_BACKREF,
-    AST_REL_BACKREF,
-    AST_FWD_BACKREF,
-    AST_BEGIN,
-    AST_END,
-    AST_BEGIN_END,
-    AST_VOID_LINE,
-    AST_ANCHOR_BEGIN,
-    AST_ANCHOR_END
+	AST_UNICODE_BLOCK_NEG,
+	AST_INTEGER,
+	AST_ANY,
+	AST_UNICODE_ANY,
+	AST_BACKREF,
+	AST_REL_BACKREF,
+	AST_FWD_BACKREF,
+	AST_BEGIN,
+	AST_END,
+	AST_BEGIN_END,
+	AST_VOID_LINE,
+	AST_ANCHOR_BEGIN,
+	AST_ANCHOR_END
 } enumTipo1;
 
 typedef union _Valore
@@ -131,10 +131,14 @@ typedef union _Valore
 	char *strVal;
 	char cVal;
 	char utf8Val[5];
-    int iVal;
+	int iVal;
 } Valore;
 
-typedef enum  _nodeEnum { typeCon, typeOpr } nodeEnum;
+typedef enum _nodeEnum
+{
+	typeCon,
+	typeOpr
+} nodeEnum;
 
 /* constants */
 typedef struct _conNodeType
@@ -145,24 +149,24 @@ typedef struct _conNodeType
 /* operators */
 typedef struct _oprNodeType
 {
-    int oper;                   /* operator */
-    int nops;                   /* number of operands */
-    struct nodeTypeTag *op[1];  /* operands (expandable) */
+	int oper;				   /* operator */
+	int nops;				   /* number of operands */
+	struct nodeTypeTag *op[1]; /* operands (expandable) */
 } oprNodeType;
 
 typedef struct nodeTypeTag
 {
-    nodeEnum type;              /* type of node */
+	nodeEnum type; /* type of node */
 	/*enumTipo1 type1; */
 	int type1;
 
-    /* union must be last entry in nodeType */
-    /* because operNodeType may dynamically increase */
-    union
+	/* union must be last entry in nodeType */
+	/* because operNodeType may dynamically increase */
+	union
 	{
-        conNodeType con;        /* constants */
-        oprNodeType opr;        /* operators */
-    } u;
+		conNodeType con; /* constants */
+		oprNodeType opr; /* operators */
+	} u;
 } nodeType;
 
 /* ------------------------------------------------------------------------------------------------ */
@@ -170,7 +174,7 @@ typedef struct nodeTypeTag
 typedef struct _LineInfo
 {
 	int index1;
-	int index2;	
+	int index2;
 } LineInfo;
 
 typedef struct _LinesInfo
@@ -190,7 +194,7 @@ typedef struct _GroupFrame
 typedef struct _MyLexParam
 {
 	char szString[1024];
-	int indexString;	
+	int indexString;
 	int bFirstClass;
 	int bBegin;
 	int bEnd;
@@ -210,16 +214,15 @@ typedef struct _TranslateParams
 {
 	int bInSet;
 	int pendingBackref;
-	const char *pendingOctal;	/* cifre di \0 o di un ottale non ancora stampati */
+	const char *pendingOctal; /* cifre di \0 o di un ottale non ancora stampati */
 } TranslateParams;
-
 
 /* prototypes */
 nodeType *con(AstArena *pArena, int t1, Valore value);
 nodeType *conStr(AstArena *pArena, int t1, char *ownedStr);
 nodeType *opr(AstArena *pArena, int oper, int nops, ...);
 
-char* readLine(char const *szFileName, int lineNum);
+char *readLine(char const *szFileName, int lineNum);
 void initTranslateParams(TranslateParams *pParams);
 void translate(nodeType *pTree, TranslateParams *pParams);
 

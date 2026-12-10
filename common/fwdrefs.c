@@ -39,7 +39,7 @@ void frFree(ForwardRefs *pRefs)
 {
 	PendingName *pNext;
 
-	while ( pRefs->names )
+	while (pRefs->names)
 	{
 		pNext = pRefs->names->next;
 		free(pRefs->names->name);
@@ -50,7 +50,7 @@ void frFree(ForwardRefs *pRefs)
 
 void frAddGroup(ForwardRefs *pRefs, int group, int line, int firstColumn, int lastColumn)
 {
-	if ( group > pRefs->maxGroup )
+	if (group > pRefs->maxGroup)
 	{
 		pRefs->maxGroup = group;
 		pRefs->maxLocation.line = line;
@@ -62,13 +62,13 @@ void frAddGroup(ForwardRefs *pRefs, int group, int line, int firstColumn, int la
 int frAddNameOrGroup(ForwardRefs *pRefs, const char *name, int fallbackGroup,
 					 int line, int firstColumn, int lastColumn)
 {
-	PendingName *p = (PendingName*)malloc(sizeof(PendingName));
+	PendingName *p = (PendingName *)malloc(sizeof(PendingName));
 
-	if ( !p )
+	if (!p)
 		return 0;
 
-	p->name = (char*)malloc(strlen(name) + 1);
-	if ( !p->name )
+	p->name = (char *)malloc(strlen(name) + 1);
+	if (!p->name)
 	{
 		free(p);
 		return 0;
@@ -98,7 +98,7 @@ int frCheck(const ForwardRefs *pRefs, int countGroups, HashTable **pNamedGroups,
 	const PendingName *pMissing = NULL;
 	HashTable *pDati = NULL;
 
-	if ( pRefs->maxGroup > countGroups )
+	if (pRefs->maxGroup > countGroups)
 	{
 		snprintf(szError, size, "backreference: invalid reference to group %d. There are only %d groups.\n",
 				 pRefs->maxGroup, countGroups);
@@ -107,15 +107,15 @@ int frCheck(const ForwardRefs *pRefs, int countGroups, HashTable **pNamedGroups,
 	}
 
 	// The list starts with the most recent: the last one found is the first in the text.
-	for ( p = pRefs->names; p; p = p->next )
+	for (p = pRefs->names; p; p = p->next)
 	{
 		int hasName = (pNamedGroups && htFind(pNamedGroups, p->name, &pDati) != -1);
 		int hasGroup = (p->fallbackGroup > 0 && p->fallbackGroup <= countGroups);
-		if ( !hasName && !hasGroup )
+		if (!hasName && !hasGroup)
 			pMissing = p;
 	}
 
-	if ( pMissing )
+	if (pMissing)
 	{
 		snprintf(szError, size, "backreference: invalid reference to group '%s'.\n", pMissing->name);
 		*pLocation = pMissing->location;

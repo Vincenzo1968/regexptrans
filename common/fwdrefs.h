@@ -39,16 +39,16 @@ typedef struct tagRefLocation
 typedef struct tagPendingName
 {
 	char *name;
-	int fallbackGroup;			/* > 0 per (?(Rn)...): valido se esiste nome o group <= countGroups */
+	int fallbackGroup; /* > 0 per (?(Rn)...): valido se esiste nome o group <= countGroups */
 	RefLocation location;
 	struct tagPendingName *next;
 } PendingName;
 
 typedef struct tagForwardRefs
 {
-	int maxGroup;				// the highest group number required
+	int maxGroup; // the highest group number required
 	RefLocation maxLocation;
-	PendingName *names;			// names not yet finalized, starting with the most recent
+	PendingName *names; // names not yet finalized, starting with the most recent
 } ForwardRefs;
 
 void frInit(ForwardRefs *pRefs);
@@ -66,4 +66,4 @@ int frAddNameOrGroup(ForwardRefs *pRefs, const char *name, int fallbackGroup,
 int frCheck(const ForwardRefs *pRefs, int countGroups, HashTable **pNamedGroups,
 			RefLocation *pLocation, char *szError, size_t size);
 
-#endif // FWDREFS_H 
+#endif // FWDREFS_H

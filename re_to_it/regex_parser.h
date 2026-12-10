@@ -7,8 +7,8 @@
 typedef struct _RegexNamedGroup
 {
 	const char *name;
-	const int  *groupIds;
-	int         count;
+	const int *groupIds;
+	int count;
 } RegexNamedGroup;
 
 typedef struct _RegexAstResult
@@ -21,7 +21,7 @@ typedef struct _RegexAstResult
 } RegexAstResult;
 
 int regex_parse(const char *pattern, size_t len,
-                RegexAstResult *outResult, RegexError *outError);
+				RegexAstResult *outResult, RegexError *outError);
 void regex_ast_free(RegexAstResult *result);
 
 #endif /* REGEX_PARSER_H */

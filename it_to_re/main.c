@@ -3,7 +3,7 @@
 
    Author: Vincenzo Lo Cicero.
    e-mail: vincenzo.locicero@libero.it
-       
+
    This file is part of retoit.
 
    retoit is free software: you can redistribute it and/or modify
@@ -32,128 +32,128 @@
 void printUnicodeProperties(int prop, int pos)
 {
 	char szNeg[256];
-	
-	if ( pos )
+
+	if (pos)
 		strcpy(szNeg, "\\p{");
 	else
 		strcpy(szNeg, "\\P{");
-	
-	switch ( prop )
+
+	switch (prop)
 	{
-		case UPROP_Letter:
-			fprintf(stdout, "%sL}", szNeg);
-			break;
-		case UPROP_Lowercase_Letter:
-			fprintf(stdout, "%sLl}", szNeg);
-			break;
-		case UPROP_Uppercase_Letter:
-			fprintf(stdout, "%sLu}", szNeg);
-			break;
-		case UPROP_Titlecase_Letter:
-			fprintf(stdout, "%sLt}", szNeg);
-			break;
-		case UPROP_Cased_Letter:
-			fprintf(stdout, "%sL&}", szNeg);
-			break;
-		case UPROP_Modifier_Letter:
-			fprintf(stdout, "%sLm}", szNeg);
-			break;
-		case UPROP_Other_Letter:
-			fprintf(stdout, "%sLo}", szNeg);
-			break;
-		case UPROP_Mark:
-			fprintf(stdout, "%sM}", szNeg);
-			break;
-		case UPROP_Non_Spacing_Mark:
-			fprintf(stdout, "%sMn}", szNeg);
-			break;
-		case UPROP_Spacing_Combining_Mark:
-			fprintf(stdout, "%sMc}", szNeg);
-			break;
-		case UPROP_Enclosing_Mark:
-			fprintf(stdout, "%sMe}", szNeg);
-			break;
-		case UPROP_Separator:
-			fprintf(stdout, "%sZ}", szNeg);
-			break;
-		case UPROP_Space_Separator:
-			fprintf(stdout, "%sZs}", szNeg);
-			break;
-		case UPROP_Line_Separator:
-			fprintf(stdout, "%sZl}", szNeg);
-			break;
-		case UPROP_Paragraph_Separator:
-			fprintf(stdout, "%sZp}", szNeg);
-			break;
-		case UPROP_Symbol:
-			fprintf(stdout, "%sS}", szNeg);
-			break;
-		case UPROP_Math_Symbol:
-			fprintf(stdout, "%sSm}", szNeg);
-			break;
-		case UPROP_Currency_Symbol:
-			fprintf(stdout, "%sSc}", szNeg);
-			break;
-		case UPROP_Modifier_Symbol:
-			fprintf(stdout, "%sSk}", szNeg);
-			break;
-		case UPROP_Other_Symbol:
-			fprintf(stdout, "%sSo}", szNeg);
-			break;
-		case UPROP_Number:
-			fprintf(stdout, "%sN}", szNeg);
-			break;
-		case UPROP_Decimal_Digit_Number:
-			fprintf(stdout, "%sNd}", szNeg);
-			break;
-		case UPROP_Letter_Number:
-			fprintf(stdout, "%sNl}", szNeg);
-			break;
-		case UPROP_Other_Number:
-			fprintf(stdout, "%sNo}", szNeg);
-			break;
-		case UPROP_Punctuation:
-			fprintf(stdout, "%sP}", szNeg);
-			break;
-		case UPROP_Dash_Punctuation:
-			fprintf(stdout, "%sPd}", szNeg);
-			break;
-		case UPROP_Open_Punctuation:
-			fprintf(stdout, "%sPs}", szNeg);
-			break;
-		case UPROP_Close_Punctuation:
-			fprintf(stdout, "%sPe}", szNeg);
-			break;
-		case UPROP_Initial_Punctuation:
-			fprintf(stdout, "%sPi}", szNeg);
-			break;
-		case UPROP_Final_Punctuation:
-			fprintf(stdout, "%sPf}", szNeg);
-			break;
-		case UPROP_Connector_Punctuation:
-			fprintf(stdout, "%sPc}", szNeg);
-			break;
-		case UPROP_Other_Punctuation:
-			fprintf(stdout, "%sPo}", szNeg);
-			break;
-		case UPROP_Other:
-			fprintf(stdout, "%sC}", szNeg);
-			break;
-		case UPROP_Control:
-			fprintf(stdout, "%sCc}", szNeg);
-			break;
-		case UPROP_Format:
-			fprintf(stdout, "%sCf}", szNeg);
-			break;
-		case UPROP_Private_Use:
-			fprintf(stdout, "%sCo}", szNeg);
-			break;
-		case UPROP_Surrogate:
-			fprintf(stdout, "%sCs}", szNeg);
-			break;
-		case UPROP_Unassigned:
-			fprintf(stdout, "%sCn}", szNeg);
-			break;
+	case UPROP_Letter:
+		fprintf(stdout, "%sL}", szNeg);
+		break;
+	case UPROP_Lowercase_Letter:
+		fprintf(stdout, "%sLl}", szNeg);
+		break;
+	case UPROP_Uppercase_Letter:
+		fprintf(stdout, "%sLu}", szNeg);
+		break;
+	case UPROP_Titlecase_Letter:
+		fprintf(stdout, "%sLt}", szNeg);
+		break;
+	case UPROP_Cased_Letter:
+		fprintf(stdout, "%sL&}", szNeg);
+		break;
+	case UPROP_Modifier_Letter:
+		fprintf(stdout, "%sLm}", szNeg);
+		break;
+	case UPROP_Other_Letter:
+		fprintf(stdout, "%sLo}", szNeg);
+		break;
+	case UPROP_Mark:
+		fprintf(stdout, "%sM}", szNeg);
+		break;
+	case UPROP_Non_Spacing_Mark:
+		fprintf(stdout, "%sMn}", szNeg);
+		break;
+	case UPROP_Spacing_Combining_Mark:
+		fprintf(stdout, "%sMc}", szNeg);
+		break;
+	case UPROP_Enclosing_Mark:
+		fprintf(stdout, "%sMe}", szNeg);
+		break;
+	case UPROP_Separator:
+		fprintf(stdout, "%sZ}", szNeg);
+		break;
+	case UPROP_Space_Separator:
+		fprintf(stdout, "%sZs}", szNeg);
+		break;
+	case UPROP_Line_Separator:
+		fprintf(stdout, "%sZl}", szNeg);
+		break;
+	case UPROP_Paragraph_Separator:
+		fprintf(stdout, "%sZp}", szNeg);
+		break;
+	case UPROP_Symbol:
+		fprintf(stdout, "%sS}", szNeg);
+		break;
+	case UPROP_Math_Symbol:
+		fprintf(stdout, "%sSm}", szNeg);
+		break;
+	case UPROP_Currency_Symbol:
+		fprintf(stdout, "%sSc}", szNeg);
+		break;
+	case UPROP_Modifier_Symbol:
+		fprintf(stdout, "%sSk}", szNeg);
+		break;
+	case UPROP_Other_Symbol:
+		fprintf(stdout, "%sSo}", szNeg);
+		break;
+	case UPROP_Number:
+		fprintf(stdout, "%sN}", szNeg);
+		break;
+	case UPROP_Decimal_Digit_Number:
+		fprintf(stdout, "%sNd}", szNeg);
+		break;
+	case UPROP_Letter_Number:
+		fprintf(stdout, "%sNl}", szNeg);
+		break;
+	case UPROP_Other_Number:
+		fprintf(stdout, "%sNo}", szNeg);
+		break;
+	case UPROP_Punctuation:
+		fprintf(stdout, "%sP}", szNeg);
+		break;
+	case UPROP_Dash_Punctuation:
+		fprintf(stdout, "%sPd}", szNeg);
+		break;
+	case UPROP_Open_Punctuation:
+		fprintf(stdout, "%sPs}", szNeg);
+		break;
+	case UPROP_Close_Punctuation:
+		fprintf(stdout, "%sPe}", szNeg);
+		break;
+	case UPROP_Initial_Punctuation:
+		fprintf(stdout, "%sPi}", szNeg);
+		break;
+	case UPROP_Final_Punctuation:
+		fprintf(stdout, "%sPf}", szNeg);
+		break;
+	case UPROP_Connector_Punctuation:
+		fprintf(stdout, "%sPc}", szNeg);
+		break;
+	case UPROP_Other_Punctuation:
+		fprintf(stdout, "%sPo}", szNeg);
+		break;
+	case UPROP_Other:
+		fprintf(stdout, "%sC}", szNeg);
+		break;
+	case UPROP_Control:
+		fprintf(stdout, "%sCc}", szNeg);
+		break;
+	case UPROP_Format:
+		fprintf(stdout, "%sCf}", szNeg);
+		break;
+	case UPROP_Private_Use:
+		fprintf(stdout, "%sCo}", szNeg);
+		break;
+	case UPROP_Surrogate:
+		fprintf(stdout, "%sCs}", szNeg);
+		break;
+	case UPROP_Unassigned:
+		fprintf(stdout, "%sCn}", szNeg);
+		break;
 	}
 }
 
@@ -163,19 +163,19 @@ void printUnicodeProperties(int prop, int pos)
  */
 static void flush_pending(TranslateParams *pParams, char nextChar)
 {
-	if ( pParams->pendingOctal )
+	if (pParams->pendingOctal)
 	{
 		/* con tre cifre un ottale e' completo: "\0" seguito da "1" diventa "\0001" */
-		if ( nextChar >= '0' && nextChar <= '7' )
+		if (nextChar >= '0' && nextChar <= '7')
 			printf("\\%03lo", strtol(pParams->pendingOctal, NULL, 8));
 		else
 			printf("\\%s", pParams->pendingOctal);
 		pParams->pendingOctal = NULL;
 	}
 
-	if ( pParams->pendingBackref > 0 )
+	if (pParams->pendingBackref > 0)
 	{
-		if ( nextChar >= '0' && nextChar <= '9' )
+		if (nextChar >= '0' && nextChar <= '9')
 			fprintf(stdout, "\\g{%d}", pParams->pendingBackref);
 		else
 			fprintf(stdout, "\\%d", pParams->pendingBackref);
@@ -185,7 +185,7 @@ static void flush_pending(TranslateParams *pParams, char nextChar)
 
 static void emit_str(TranslateParams *pParams, const char *s)
 {
-	if ( s && s[0] )
+	if (s && s[0])
 	{
 		flush_pending(pParams, s[0]);
 		fprintf(stdout, "%s", s);
@@ -200,18 +200,18 @@ static void emit_char(TranslateParams *pParams, char c)
 
 static int is_single_regex_atom_str(const char *s)
 {
-	if ( !s || !s[0] )
+	if (!s || !s[0])
 		return 1;
-	// singolo escape prodotto da retoit, es. "\." o "\+" 
-	if ( s[0] == '\\' && s[1] != '\0' && s[2] == '\0' )
+	// singolo escape prodotto da retoit, es. "\." o "\+"
+	if (s[0] == '\\' && s[1] != '\0' && s[2] == '\0')
 		return 1;
 	return 0;
 }
 
 static void emit_quantified_operand(nodeType *op, TranslateParams *pParams)
 {
-	if ( op && op->type == typeCon && op->type1 == AST_STRING &&
-		 !is_single_regex_atom_str(op->u.con.value.strVal) )
+	if (op && op->type == typeCon && op->type1 == AST_STRING &&
+		!is_single_regex_atom_str(op->u.con.value.strVal))
 	{
 		emit_str(pParams, "(?:");
 		translate(op, pParams);
@@ -228,16 +228,16 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 	if (!pTree)
 		return;
 
-	switch(pTree->type)
+	switch (pTree->type)
 	{
 	case typeCon:
-		if ( pTree->type1 == AST_CHAR )
+		if (pTree->type1 == AST_CHAR)
 		{
 			const char *s = pTree->u.con.value.utf8Val;
-			if ( s[1] == '\0' )
+			if (s[1] == '\0')
 			{
 				char c = s[0];
-				if ( c == '\\' || (pParams->bInSet && (c == '[' || c == ']' || c == '^' || c == '-')) )
+				if (c == '\\' || (pParams->bInSet && (c == '[' || c == ']' || c == '^' || c == '-')))
 					emit_char(pParams, '\\');
 				emit_char(pParams, c);
 			}
@@ -246,14 +246,14 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 				emit_str(pParams, s);
 			}
 		}
-		else if ( pTree->type1 == AST_CONTROL_CHAR )
+		else if (pTree->type1 == AST_CONTROL_CHAR)
 		{
 			emit_str(pParams, "\\c");
 			emit_char(pParams, pTree->u.con.value.cVal);
 		}
-		else if ( pTree->type1 == AST_RECURSE )
+		else if (pTree->type1 == AST_RECURSE)
 		{
-			if ( pTree->u.con.value.iVal == 0 )
+			if (pTree->u.con.value.iVal == 0)
 				emit_str(pParams, "(?R)");
 			else
 			{
@@ -262,199 +262,199 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 				emit_str(pParams, buf);
 			}
 		}
-		else if ( pTree->type1 == AST_REL_RECURSE )
+		else if (pTree->type1 == AST_REL_RECURSE)
 		{
 			char buf[32];
 			sprintf(buf, "(?%+d)", pTree->u.con.value.iVal);
 			emit_str(pParams, buf);
 		}
-		else if ( pTree->type1 == AST_NAMED_RECURSE )
+		else if (pTree->type1 == AST_NAMED_RECURSE)
 		{
 			emit_str(pParams, "(?&");
 			emit_str(pParams, pTree->u.con.value.strVal);
 			emit_char(pParams, ')');
 		}
-		else if ( pTree->type1 == AST_BACKTRACK_VERB )
+		else if (pTree->type1 == AST_BACKTRACK_VERB)
 		{
 			emit_str(pParams, "(*");
 			emit_str(pParams, pTree->u.con.value.strVal);
 			emit_char(pParams, ')');
 		}
-		else if ( pTree->type1 == AST_NAMED_BACKREF )
+		else if (pTree->type1 == AST_NAMED_BACKREF)
 		{
 			emit_str(pParams, "\\k<");
 			emit_str(pParams, pTree->u.con.value.strVal);
 			emit_char(pParams, '>');
 		}
-		else if ( pTree->type1 == AST_INLINE_FLAGS )
+		else if (pTree->type1 == AST_INLINE_FLAGS)
 		{
 			emit_str(pParams, "(?");
 			emit_str(pParams, pTree->u.con.value.strVal);
 			emit_char(pParams, ')');
 		}
-		else if ( pTree->type1 == AST_STRING )
+		else if (pTree->type1 == AST_STRING)
 		{
 			emit_str(pParams, pTree->u.con.value.strVal);
 		}
-		else if ( pTree->type1 == AST_ANCHOR_BEGIN || pTree->type1 == AST_ANCHOR_END )
+		else if (pTree->type1 == AST_ANCHOR_BEGIN || pTree->type1 == AST_ANCHOR_END)
 		{
 			emit_char(pParams, pTree->u.con.value.cVal);
 		}
-		else if ( pTree->type1 == AST_ANCHOR_STR_BEGIN )
+		else if (pTree->type1 == AST_ANCHOR_STR_BEGIN)
 		{
 			emit_str(pParams, "\\A");
 		}
-		else if ( pTree->type1 == AST_ANCHOR_STR_END )
+		else if (pTree->type1 == AST_ANCHOR_STR_END)
 		{
 			emit_str(pParams, "\\z");
 		}
-		else if ( pTree->type1 == AST_ANCHOR_STR_END_NL )
+		else if (pTree->type1 == AST_ANCHOR_STR_END_NL)
 		{
 			emit_str(pParams, "\\Z");
 		}
-		else if ( pTree->type1 == AST_ANY )
+		else if (pTree->type1 == AST_ANY)
 		{
 			emit_char(pParams, pTree->u.con.value.cVal);
 		}
-		else if ( pTree->type1 == AST_UNICODE_ANY )
+		else if (pTree->type1 == AST_UNICODE_ANY)
 		{
 			emit_str(pParams, "\\X");
 		}
-		else if ( pTree->type1 == AST_UNICODE_SCRIPT )
+		else if (pTree->type1 == AST_UNICODE_SCRIPT)
 		{
 			emit_str(pParams, "\\p{");
 			emit_str(pParams, pTree->u.con.value.strVal);
 			emit_char(pParams, '}');
 		}
-		else if ( pTree->type1 == AST_UNICODE_SCRIPT_NEG )
+		else if (pTree->type1 == AST_UNICODE_SCRIPT_NEG)
 		{
 			emit_str(pParams, "\\P{");
 			emit_str(pParams, pTree->u.con.value.strVal);
 			emit_char(pParams, '}');
 		}
-		else if ( pTree->type1 == AST_UNICODE_BLOCK )
+		else if (pTree->type1 == AST_UNICODE_BLOCK)
 		{
 			emit_str(pParams, "\\p{");
 			emit_str(pParams, pTree->u.con.value.strVal);
 			emit_char(pParams, '}');
 		}
-		else if ( pTree->type1 == AST_UNICODE_BLOCK_NEG )
+		else if (pTree->type1 == AST_UNICODE_BLOCK_NEG)
 		{
 			emit_str(pParams, "\\P{");
 			emit_str(pParams, pTree->u.con.value.strVal);
 			emit_char(pParams, '}');
 		}
-		else if ( pTree->type1 == AST_POSIX_ALNUM )
+		else if (pTree->type1 == AST_POSIX_ALNUM)
 			emit_str(pParams, (pTree->u.con.value.cVal != '^') ? "[:alnum:]" : "[:^alnum:]");
-		else if ( pTree->type1 == AST_POSIX_ALPHA )
+		else if (pTree->type1 == AST_POSIX_ALPHA)
 			emit_str(pParams, (pTree->u.con.value.cVal != '^') ? "[:alpha:]" : "[:^alpha:]");
-		else if ( pTree->type1 == AST_POSIX_ASCII )
+		else if (pTree->type1 == AST_POSIX_ASCII)
 			emit_str(pParams, (pTree->u.con.value.cVal != '^') ? "[:ascii:]" : "[:^ascii:]");
-		else if ( pTree->type1 == AST_POSIX_BLANK )
+		else if (pTree->type1 == AST_POSIX_BLANK)
 			emit_str(pParams, (pTree->u.con.value.cVal != '^') ? "[:blank:]" : "[:^blank:]");
-		else if ( pTree->type1 == AST_POSIX_CNTRL )
+		else if (pTree->type1 == AST_POSIX_CNTRL)
 			emit_str(pParams, (pTree->u.con.value.cVal != '^') ? "[:cntrl:]" : "[:^cntrl:]");
-		else if ( pTree->type1 == AST_POSIX_DIGIT )
+		else if (pTree->type1 == AST_POSIX_DIGIT)
 			emit_str(pParams, (pTree->u.con.value.cVal != '^') ? "[:digit:]" : "[:^digit:]");
-		else if ( pTree->type1 == AST_POSIX_GRAPH )
+		else if (pTree->type1 == AST_POSIX_GRAPH)
 			emit_str(pParams, (pTree->u.con.value.cVal != '^') ? "[:graph:]" : "[:^graph:]");
-		else if ( pTree->type1 == AST_POSIX_LOWER )
+		else if (pTree->type1 == AST_POSIX_LOWER)
 			emit_str(pParams, (pTree->u.con.value.cVal != '^') ? "[:lower:]" : "[:^lower:]");
-		else if ( pTree->type1 == AST_POSIX_PRINT )
+		else if (pTree->type1 == AST_POSIX_PRINT)
 			emit_str(pParams, (pTree->u.con.value.cVal != '^') ? "[:print:]" : "[:^print:]");
-		else if ( pTree->type1 == AST_POSIX_PUNCT )
+		else if (pTree->type1 == AST_POSIX_PUNCT)
 			emit_str(pParams, (pTree->u.con.value.cVal != '^') ? "[:punct:]" : "[:^punct:]");
-		else if ( pTree->type1 == AST_POSIX_SPACE )
+		else if (pTree->type1 == AST_POSIX_SPACE)
 			emit_str(pParams, (pTree->u.con.value.cVal != '^') ? "[:space:]" : "[:^space:]");
-		else if ( pTree->type1 == AST_POSIX_UPPER )
+		else if (pTree->type1 == AST_POSIX_UPPER)
 			emit_str(pParams, (pTree->u.con.value.cVal != '^') ? "[:upper:]" : "[:^upper:]");
-		else if ( pTree->type1 == AST_POSIX_WORD )
+		else if (pTree->type1 == AST_POSIX_WORD)
 			emit_str(pParams, (pTree->u.con.value.cVal != '^') ? "[:word:]" : "[:^word:]");
-		else if ( pTree->type1 == AST_POSIX_XDIGIT )
+		else if (pTree->type1 == AST_POSIX_XDIGIT)
 			emit_str(pParams, (pTree->u.con.value.cVal != '^') ? "[:xdigit:]" : "[:^xdigit:]");
-		else if ( pTree->type1 == AST_INTEGER )
+		else if (pTree->type1 == AST_INTEGER)
 		{
 			char buf[32];
 			sprintf(buf, "%d", pTree->u.con.value.iVal);
 			emit_str(pParams, buf);
 		}
-		else if ( pTree->type1 == AST_OCTAL )
+		else if (pTree->type1 == AST_OCTAL)
 		{
 			flush_pending(pParams, '\\');
 			pParams->pendingOctal = pTree->u.con.value.strVal;
 		}
-		else if ( pTree->type1 == AST_OCTAL_BRACE )
+		else if (pTree->type1 == AST_OCTAL_BRACE)
 		{
 			emit_str(pParams, "\\o{");
 			emit_str(pParams, pTree->u.con.value.strVal);
 			emit_char(pParams, '}');
 		}
-		else if ( pTree->type1 == AST_NEWLINE_SEQ )
+		else if (pTree->type1 == AST_NEWLINE_SEQ)
 		{
 			emit_str(pParams, "\\R");
 		}
-		else if ( pTree->type1 == AST_NON_NEWLINE )
+		else if (pTree->type1 == AST_NON_NEWLINE)
 		{
 			emit_str(pParams, "\\N");
 		}
-		else if ( pTree->type1 == AST_HEX )
+		else if (pTree->type1 == AST_HEX)
 		{
 			emit_str(pParams, "\\x{");
 			emit_str(pParams, pTree->u.con.value.strVal);
 			emit_char(pParams, '}');
 		}
-		else if ( pTree->type1 == AST_UNICODE )
+		else if (pTree->type1 == AST_UNICODE)
 		{
 			emit_str(pParams, "\\u");
 			emit_str(pParams, pTree->u.con.value.strVal);
 		}
-		else if ( pTree->type1 == AST_UNICODE_PROP )
+		else if (pTree->type1 == AST_UNICODE_PROP)
 		{
 			flush_pending(pParams, '\\');
-			if ( pTree->u.con.value.iVal < 0 )
+			if (pTree->u.con.value.iVal < 0)
 				printUnicodeProperties(-pTree->u.con.value.iVal, 0);
 			else
 				printUnicodeProperties(pTree->u.con.value.iVal, 1);
 		}
-		else if ( pTree->type1 == AST_NUL )
+		else if (pTree->type1 == AST_NUL)
 		{
 			flush_pending(pParams, '\\');
 			pParams->pendingOctal = "0";
 		}
-		else if ( pTree->type1 == AST_BACKREF )
+		else if (pTree->type1 == AST_BACKREF)
 		{
 			flush_pending(pParams, '\\');
 			pParams->pendingBackref = pTree->u.con.value.iVal;
 		}
-		else if ( pTree->type1 == AST_FWD_BACKREF )
+		else if (pTree->type1 == AST_FWD_BACKREF)
 		{
 			char buf[32];
 			sprintf(buf, "\\g{%d}", pTree->u.con.value.iVal);
 			emit_str(pParams, buf);
 		}
-		else if ( pTree->type1 == AST_REL_BACKREF )
+		else if (pTree->type1 == AST_REL_BACKREF)
 		{
 			char buf[32];
 			sprintf(buf, "\\g{%+d}", pTree->u.con.value.iVal);
 			emit_str(pParams, buf);
 		}
-		else if ( pTree->type1 == AST_SPECIALCHAR )
+		else if (pTree->type1 == AST_SPECIALCHAR)
 		{
 			emit_char(pParams, '\\');
 			emit_char(pParams, pTree->u.con.value.cVal);
 		}
-		else if ( pTree->type1 == AST_VOID_LINE )
+		else if (pTree->type1 == AST_VOID_LINE)
 		{
 			emit_str(pParams, "^$");
 		}
-		else if ( pTree->type1 == AST_EMPTY )
+		else if (pTree->type1 == AST_EMPTY)
 		{
 			return;
 		}
 		return;
 
 	case typeOpr:
-		switch(pTree->u.opr.oper)
+		switch (pTree->u.opr.oper)
 		{
 		case AST_OR:
 			translate(pTree->u.opr.op[0], pParams);
@@ -481,11 +481,11 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 			emit_quantified_operand(pTree->u.opr.op[2], pParams);
 			emit_char(pParams, '{');
 			translate(pTree->u.opr.op[0], pParams);
-			if ( pTree->u.opr.op[1]->u.con.value.iVal < 0 )
+			if (pTree->u.opr.op[1]->u.con.value.iVal < 0)
 			{
 				emit_str(pParams, ",}");
 			}
-			else if ( pTree->u.opr.op[0]->u.con.value.iVal != pTree->u.opr.op[1]->u.con.value.iVal )
+			else if (pTree->u.opr.op[0]->u.con.value.iVal != pTree->u.opr.op[1]->u.con.value.iVal)
 			{
 				emit_char(pParams, ',');
 				translate(pTree->u.opr.op[1], pParams);
@@ -512,11 +512,11 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 			emit_quantified_operand(pTree->u.opr.op[2], pParams);
 			emit_char(pParams, '{');
 			translate(pTree->u.opr.op[0], pParams);
-			if ( pTree->u.opr.op[1]->u.con.value.iVal < 0 )
+			if (pTree->u.opr.op[1]->u.con.value.iVal < 0)
 			{
 				emit_str(pParams, ",}?");
 			}
-			else if ( pTree->u.opr.op[0]->u.con.value.iVal != pTree->u.opr.op[1]->u.con.value.iVal )
+			else if (pTree->u.opr.op[0]->u.con.value.iVal != pTree->u.opr.op[1]->u.con.value.iVal)
 			{
 				emit_char(pParams, ',');
 				translate(pTree->u.opr.op[1], pParams);
@@ -543,11 +543,11 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 			emit_quantified_operand(pTree->u.opr.op[2], pParams);
 			emit_char(pParams, '{');
 			translate(pTree->u.opr.op[0], pParams);
-			if ( pTree->u.opr.op[1]->u.con.value.iVal < 0 )
+			if (pTree->u.opr.op[1]->u.con.value.iVal < 0)
 			{
 				emit_str(pParams, ",}+");
 			}
-			else if ( pTree->u.opr.op[0]->u.con.value.iVal != pTree->u.opr.op[1]->u.con.value.iVal )
+			else if (pTree->u.opr.op[0]->u.con.value.iVal != pTree->u.opr.op[1]->u.con.value.iVal)
 			{
 				emit_char(pParams, ',');
 				translate(pTree->u.opr.op[1], pParams);
@@ -564,24 +564,24 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 			emit_char(pParams, ')');
 			return;
 		case AST_NAMED_GROUP:
-				emit_str(pParams, "(?<");
-				emit_str(pParams, pTree->u.opr.op[0]->u.con.value.strVal);
-				emit_char(pParams, '>');
-				translate(pTree->u.opr.op[1], pParams);
-				emit_char(pParams, ')');
-				return;
+			emit_str(pParams, "(?<");
+			emit_str(pParams, pTree->u.opr.op[0]->u.con.value.strVal);
+			emit_char(pParams, '>');
+			translate(pTree->u.opr.op[1], pParams);
+			emit_char(pParams, ')');
+			return;
 		case AST_NONCAP_GROUP:
 			emit_str(pParams, "(?:");
 			translate(pTree->u.opr.op[0], pParams);
 			emit_char(pParams, ')');
 			return;
 		case AST_FLAGS_GROUP:
-				emit_str(pParams, "(?");
-				emit_str(pParams, pTree->u.opr.op[0]->u.con.value.strVal);
-				emit_char(pParams, ':');
-				translate(pTree->u.opr.op[1], pParams);
-				emit_char(pParams, ')');
-				return;
+			emit_str(pParams, "(?");
+			emit_str(pParams, pTree->u.opr.op[0]->u.con.value.strVal);
+			emit_char(pParams, ':');
+			translate(pTree->u.opr.op[1], pParams);
+			emit_char(pParams, ')');
+			return;
 		case AST_ATOMIC_GROUP:
 			emit_str(pParams, "(?>");
 			translate(pTree->u.opr.op[0], pParams);
@@ -596,28 +596,28 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 			emit_str(pParams, "(?(");
 			{
 				nodeType *c = pTree->u.opr.op[0];
-				if ( c->type == typeCon )
+				if (c->type == typeCon)
 				{
-					if ( c->type1 == AST_COND_GROUP_NUM || c->type1 == AST_COND_GROUP_REL )
+					if (c->type1 == AST_COND_GROUP_NUM || c->type1 == AST_COND_GROUP_REL)
 					{
 						char buf[32];
 						sprintf(buf, (c->type1 == AST_COND_GROUP_REL) ? "%+d" : "%d", c->u.con.value.iVal);
 						emit_str(pParams, buf);
 					}
-					else if ( c->type1 == AST_COND_GROUP_NAME )
+					else if (c->type1 == AST_COND_GROUP_NAME)
 					{
 						emit_str(pParams, c->u.con.value.strVal);
 					}
-					else if ( c->type1 == AST_COND_RECURSE )
+					else if (c->type1 == AST_COND_RECURSE)
 					{
 						emit_char(pParams, 'R');
 					}
-					else if ( c->type1 == AST_COND_NAMED_RECURSE )
+					else if (c->type1 == AST_COND_NAMED_RECURSE)
 					{
 						emit_str(pParams, "R&");
 						emit_str(pParams, c->u.con.value.strVal);
 					}
-					else if ( c->type1 == AST_COND_DEFINE )
+					else if (c->type1 == AST_COND_DEFINE)
 					{
 						emit_str(pParams, "DEFINE");
 					}
@@ -626,16 +626,20 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 				else
 				{
 					/* lookaround: emette (?=... ) e salta "(?" iniziale per evitare (?((?=...))) */
-					if ( c->u.opr.oper == AST_POSITIVE_LOOKAHEAD ) emit_str(pParams, "?=");
-					else if ( c->u.opr.oper == AST_NEGATIVE_LOOKAHEAD ) emit_str(pParams, "?!");
-					else if ( c->u.opr.oper == AST_POSITIVE_LOOKBEHIND ) emit_str(pParams, "?<=");
-					else if ( c->u.opr.oper == AST_NEGATIVE_LOOKBEHIND ) emit_str(pParams, "?<!");
+					if (c->u.opr.oper == AST_POSITIVE_LOOKAHEAD)
+						emit_str(pParams, "?=");
+					else if (c->u.opr.oper == AST_NEGATIVE_LOOKAHEAD)
+						emit_str(pParams, "?!");
+					else if (c->u.opr.oper == AST_POSITIVE_LOOKBEHIND)
+						emit_str(pParams, "?<=");
+					else if (c->u.opr.oper == AST_NEGATIVE_LOOKBEHIND)
+						emit_str(pParams, "?<!");
 					translate(c->u.opr.op[0], pParams);
 					emit_char(pParams, ')');
 				}
 			}
 			translate(pTree->u.opr.op[1], pParams);
-			if ( pTree->u.opr.nops == 3 )
+			if (pTree->u.opr.nops == 3)
 			{
 				emit_char(pParams, '|');
 				translate(pTree->u.opr.op[2], pParams);
@@ -707,58 +711,57 @@ void translate(nodeType *pTree, TranslateParams *pParams)
 	}
 }
 
-char* prescan(char const *s, char const *szExeName, int *bBegin, int *bEnd)
+char *prescan(char const *s, char const *szExeName, int *bBegin, int *bEnd)
 {
 	char *retString = NULL;
 	int len;
-	
+
 	*bBegin = *bEnd = 0;
-	
+
 	len = strlen(s);
-	if ( len <= 0 )
+	if (len <= 0)
 	{
 		fprintf(stderr, "Uso: %s regexp\nCon regexp stringa non vuota.\n", szExeName);
 		return NULL;
 	}
-		
-	if ( s[0] == '^' )
+
+	if (s[0] == '^')
 		*bBegin = 1;
-		
-	if ( s[len-1] == '$' )
+
+	if (s[len - 1] == '$')
 		*bEnd = 1;
-		
-	if ( s[len-1] == '\\' )
+
+	if (s[len - 1] == '\\')
 	{
 		fprintf(stderr, "Errore: Carattere \"backslash\" alla fine della riga\n");
-		return NULL;		
+		return NULL;
 	}
-		
-		
-	if ( len >= 2 && s[len-2] == '\\' )
+
+	if (len >= 2 && s[len - 2] == '\\')
 		*bEnd = 0;
-		
-	retString = (char*)malloc(sizeof(char) * (len + 1));
-	if ( !retString )
+
+	retString = (char *)malloc(sizeof(char) * (len + 1));
+	if (!retString)
 	{
 		fprintf(stderr, "Errore prescan: memoria insufficiente.\n");
 		return NULL;
 	}
 	retString[0] = '\0';
-	
-	if ( *bBegin )
+
+	if (*bBegin)
 		strncpy(retString, s + 1, len + 1);
 	else
 		strncpy(retString, s, len + 1);
-		
+
 	len = strlen(retString);
-		
-	if ( *bEnd )
+
+	if (*bEnd)
 		retString[len - 1] = '\0';
-	
-	return retString;	
+
+	return retString;
 }
 
-char* readLine(char const *szFileName, int lineNum)
+char *readLine(char const *szFileName, int lineNum)
 {
 	FILE *fp = NULL;
 	char *line = NULL;
@@ -767,46 +770,46 @@ char* readLine(char const *szFileName, int lineNum)
 	int currLine = 1;
 	int ch;
 
-	if ( lineNum < 1 )
+	if (lineNum < 1)
 		return NULL;
 
 	fp = fopen(szFileName, "rb");
-	if ( fp == NULL )
+	if (fp == NULL)
 	{
 		fprintf(stderr, "Errore nell'apertura del file '%s'.\n", szFileName);
 		return NULL;
 	}
 
-	while ( currLine < lineNum && (ch = fgetc(fp)) != EOF )
+	while (currLine < lineNum && (ch = fgetc(fp)) != EOF)
 	{
-		if ( ch == '\n' )
+		if (ch == '\n')
 			currLine++;
 	}
 
-	if ( currLine != lineNum )
+	if (currLine != lineNum)
 	{
 		fclose(fp);
 		return NULL;
 	}
 
-	line = (char*)malloc(cap);
-	if ( !line )
+	line = (char *)malloc(cap);
+	if (!line)
 	{
 		fprintf(stderr, "Memoria insufficiente.\n");
 		fclose(fp);
 		return NULL;
 	}
 
-	while ( (ch = fgetc(fp)) != EOF && ch != '\n' )
+	while ((ch = fgetc(fp)) != EOF && ch != '\n')
 	{
-		if ( ch == '\r' )
+		if (ch == '\r')
 			continue;
-		if ( len + 1 >= cap )
+		if (len + 1 >= cap)
 		{
 			char *tmp;
 			cap *= 2;
-			tmp = (char*)realloc(line, cap);
-			if ( !tmp )
+			tmp = (char *)realloc(line, cap);
+			if (!tmp)
 			{
 				fprintf(stderr, "Memoria insufficiente.\n");
 				free(line);
@@ -823,7 +826,7 @@ char* readLine(char const *szFileName, int lineNum)
 	return line;
 }
 
-int main ( int argc, char * argv[] )
+int main(int argc, char *argv[])
 {
 	FILE *in = NULL;
 	yyscan_t scanner = NULL;
@@ -832,10 +835,10 @@ int main ( int argc, char * argv[] )
 	MyLexParam lexParam;
 	TranslateParams tParams;
 	int countGroups = 0;
-	
+
 	int ret;
 	int i;
-	
+
 	int exitCode = EXIT_SUCCESS;
 
 	lexParam.pHT_NamedGroups = NULL;
@@ -847,24 +850,22 @@ int main ( int argc, char * argv[] )
 	lexParam.groupNames = NULL;
 	lexParam.groupNamesCap = 0;
 	arenaInit(&lexParam.arena, 4096);
-	
-	if ( argc != 2 )
+
+	if (argc != 2)
 	{
 		fprintf(stderr, "Uso: %s nomefile\n", argv[0]);
 		return EXIT_FAILURE;
 	}
-	
+
 	in = fopen(argv[1], "r");
-	if ( in == NULL )
+	if (in == NULL)
 	{
 		printf("Errore nell'apertura del file '%s'\n", argv[1]);
 		return EXIT_FAILURE;
-	}		
-	
+	}
 
-	
-	lexParam.pHT_NamedGroups = (HashTable**)malloc(sizeof(HashTable*) * HT_SIZE);
-	if ( !lexParam.pHT_NamedGroups )
+	lexParam.pHT_NamedGroups = (HashTable **)malloc(sizeof(HashTable *) * HT_SIZE);
+	if (!lexParam.pHT_NamedGroups)
 	{
 		fprintf(stderr, "Impossibile creare l'hashtable per i gruppi con nome.\n");
 		exitCode = EXIT_FAILURE;
@@ -872,67 +873,60 @@ int main ( int argc, char * argv[] )
 	}
 	for (i = 0; i < HT_SIZE; i++)
 		lexParam.pHT_NamedGroups[i] = NULL;
-		
 
-	
 	lexParam.szString[0] = '\0';
 	lexParam.indexString = 0;
-	
+
 	lexParam.bFirstClass = 1;
-				
+
 	yylex_init_extra(&lexParam, &scanner);
 	/* yy_scan_string(strNew, scanner); */
 	yyset_in(in, scanner);
-	
+
 	initTranslateParams(&tParams);
-						
-							
+
 	ret = yyparse(scanner, &pTree, argv[1], &countGroups);
-	if ( ret != 0 )
+	if (ret != 0)
 	{
 		exitCode = EXIT_FAILURE;
 		goto uscita;
 	}
-	
-		
-	if ( ret != 0 )
-		goto uscita;
-		
 
-	if ( pTree == NULL )
+	if (ret != 0)
+		goto uscita;
+
+	if (pTree == NULL)
 	{
 		goto uscita;
 	}
 
 	fprintf(stdout, "\n");
-					
+
 	translate(pTree, &tParams);
-	
+
 	flush_pending(&tParams, '\0');
-	
+
 	fprintf(stdout, "\n\n");
-	
+
 uscita:
 
 	fclose(in);
-	
-		
+
 	frFree(&lexParam.fwdRefs);
 
-	if ( lexParam.pHT_NamedGroups )
+	if (lexParam.pHT_NamedGroups)
 		htFree(lexParam.pHT_NamedGroups);
 
 	free(lexParam.flagsStack);
 	free(lexParam.groupNames);
-	
-	if ( scanner )
+
+	if (scanner)
 		yylex_destroy(scanner);
-		
+
 	arenaFree(&lexParam.arena);
-		
+
 	return exitCode;
 }
-
 
 /*
 int main ( int argc, char * argv[] )
@@ -941,48 +935,48 @@ int main ( int argc, char * argv[] )
 	yyscan_t scanner;
 	nodeType *pTree = NULL;
 	MyLexParam lexParam;
-	
+
 	int ret;
-	
+
 	if ( argc != 2 )
 	{
 		fprintf(stderr, "Uso: %s regexp\n", argv[0]);
 		return EXIT_FAILURE;
 	}
-	
+
 	in = fopen(argv[1], "r");
 	if ( in == NULL )
 	{
 		printf("Errore nell'apertura del file '%s'\n", argv[1]);
 		return EXIT_FAILURE;
 	}
-	
+
 	lexParam.bFirstClass = 1;
-	
+
 	yylex_init_extra(&lexParam, &scanner);
 	yyset_in(in, scanner);
-			
+
 	ret = yyparse(scanner, &pTree);
-		
+
 	if ( ret != 0 )
 		goto uscita;
-		
+
 	if ( pTree == NULL )
 	{
 		goto uscita;
 	}
-		
+
 	translate(pTree);
-	
+
 	fprintf(stdout, "\n");
-	
+
 uscita:
 	yylex_destroy(scanner);
-	
+
 	fclose(in);
-	
+
 	freeNode(pTree);
-	
+
 	return 0;
 }
 */
